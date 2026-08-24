@@ -1,0 +1,96 @@
+# Python
+*.pyc
+__pycache__/
+*.pyo
+*.pyd
+*.egg-info/
+*.egg
+dist/
+build/
+eggs/
+*.whl
+venv/
+.venv/
+env/
+.env
+
+# Django
+db.sqlite3
+media/
+*.log
+local_settings.py
+
+# Node
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+.env.local
+.env.*.local
+
+# IDE / Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.sublime-project
+*.sublime-workspace
+*.code-workspace
+.project
+.settings/
+.classpath
+*.launch
+
+# OS
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# Docker
+docker-compose.override.yml
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# Testing / Coverage
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+.pytest_cache/
+.tox/
+.nox/
+__snapshots__/
+*.snap
+vitest.config.ts.bak
+
+# Frontend Testing
+frontend/coverage/
+frontend/.vitest/
+
+# Misc
+*.bak
+*.tmp
+*.temp
+.cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Documents
+_OceanofPDF.com_Hands-On_RAG_for_Production_ER_-_Ofer_Mendelevitch.pdf
+pfe_mohamed_belassal.pdf
+pfe-7.pdf
+sample.pdf
+*pdf

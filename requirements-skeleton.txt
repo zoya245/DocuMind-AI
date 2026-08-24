@@ -1,0 +1,17 @@
+# Phase 0 - Walking Skeleton dependencies
+# Core RAG pipeline (no Django/Next.js yet)
+
+# PDF parsing
+PyMuPDF==1.25.5
+
+# Embeddings
+sentence-transformers==3.3.1
+
+# Vector store
+faiss-cpu==1.9.0.post1
+
+# Ollama client
+requests==2.32.3
+
+# Utilities
+numpy>=1.24.0

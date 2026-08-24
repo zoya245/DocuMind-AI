@@ -1,0 +1,433 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ============================================================
+   DESIGN TOKENS — Claude-inspired warm, quiet palette
+   Warm off-white/near-black surfaces + muted steel-blue accent.
+   Core tokens (--bg, --surface, --brand, ...) are aliased into
+   the component tokens below so both stay in sync per mode.
+   ============================================================ */
+
+:root {
+  /* ---- Core palette (light) ---- */
+  --bg: #f5f4ee;             /* page background — warm off-white */
+  --surface: #fafaf7;        /* cards / panels — warm white */
+  --brand: #5b7ba6;          /* primary accent — muted steel blue */
+  --brand-strong: #55749e;   /* accent for filled buttons (AA with white text) */
+  --brand-deep: #4a6a94;     /* accent as text/links on light bg (AA) */
+  --text: #2d2d2a;           /* primary text — warm near-black */
+  --text-muted: #6b6a64;     /* secondary text — warm gray */
+  --line: #e5e3db;           /* borders / dividers */
+  --hover-tint: #eae8de;     /* subtle hover background shift */
+  --tint: #ecebe3;           /* subtle warm tint (user messages, chips) */
+
+  /* ---- Component tokens (consume the core palette) ---- */
+  --background: var(--bg);
+  --foreground: var(--text);
+
+  --card: var(--surface);
+  --card-foreground: var(--text);
+
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+
+  /* Primary actions only. Filled buttons use --primary-strong so their
+     white label clears WCAG AA; icons/rings/indicators use --primary. */
+  --primary: var(--brand);
+  --primary-strong: var(--brand-strong);
+  --primary-foreground: #ffffff;
+
+  --secondary: var(--tint);
+  --secondary-foreground: var(--text);
+
+  --muted: var(--tint);
+  --muted-foreground: var(--text-muted);
+
+  /* Hover tint token — deliberately neutral, not colored */
+  --accent: var(--hover-tint);
+  --accent-foreground: var(--text);
+
+  --destructive: #b04335;
+  --destructive-foreground: #ffffff;
+
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--brand);
+
+  --chart-1: var(--brand);
+  --chart-2: #a89860;
+  --chart-3: #6f8b8b;
+  --chart-4: #9c857a;
+  --chart-5: #8f8398;
+
+  --radius: 0.625rem; /* 10px — moderate rounding */
+
+  /* Sidebar matches the page tone — no contrasting slab in either mode */
+  --sidebar: var(--bg);
+  --sidebar-foreground: var(--text);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--hover-tint);
+  --sidebar-accent-foreground: var(--text);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--brand);
+
+  /* Source pills — quiet blue tint */
+  --source-pill-bg: #e6ebf2;
+  --source-pill-text: #46618a;
+  --source-pill-border: #d3dce8;
+
+  --status-ready: var(--brand-strong);
+  --status-processing: #8a611e; /* amber — distinct from the blue accent */
+  --status-error: #a84e42;
+
+  /* User message — soft warm gray bubble; assistant stays flush on bg */
+  --user-bubble: var(--tint);
+  --user-bubble-text: var(--text);
+
+  --table-header: var(--tint);
+  --table-stripe: #f1f0e9;
+  --table-border: var(--line);
+}
+
+.dark {
+  /* ---- Core palette (dark) ---- */
+  --bg: #1f1e1c;             /* warm near-black, not pure black */
+  --surface: #2a2926;        /* slightly lighter warm dark */
+  --brand: #8fa9cc;          /* same blue, brightened for contrast */
+  --brand-strong: #8fa9cc;   /* brightened blue passes AA with dark text */
+  --brand-deep: #9db5d6;     /* accent as text/links on dark bg */
+  --text: #edebe4;           /* primary text — warm off-white */
+  --text-muted: #9c9a92;     /* secondary text — warm mid-gray */
+  --line: #3a3936;           /* borders / dividers */
+  --hover-tint: #34332f;     /* subtle hover background shift */
+  --tint: #33322d;           /* subtle warm dark tint */
+
+  /* ---- Component tokens ---- */
+  --background: var(--bg);
+  --foreground: var(--text);
+
+  --card: var(--surface);
+  --card-foreground: var(--text);
+
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+
+  --primary: var(--brand);
+  --primary-strong: var(--brand);
+  --primary-foreground: #1f1e1c;
+
+  --secondary: var(--tint);
+  --secondary-foreground: var(--text);
+
+  --muted: var(--tint);
+  --muted-foreground: var(--text-muted);
+
+  --accent: var(--hover-tint);
+  --accent-foreground: var(--text);
+
+  --destructive: #c96a58;
+  --destructive-foreground: #ffffff;
+
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--brand);
+
+  --chart-1: var(--brand);
+  --chart-2: #bfa76e;
+  --chart-3: #86a3a3;
+  --chart-4: #b39a8d;
+  --chart-5: #9d92ab;
+
+  --sidebar: var(--bg);
+  --sidebar-foreground: var(--text);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: #1f1e1c;
+  --sidebar-accent: var(--hover-tint);
+  --sidebar-accent-foreground: var(--text);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--brand);
+
+  --source-pill-bg: #2c303a;
+  --source-pill-text: #a3b8d6;
+  --source-pill-border: #3b4150;
+
+  --status-ready: var(--brand);
+  --status-processing: #cfa15c; /* amber — distinct from the blue accent */
+  --status-error: #cd7b6e;
+
+  --user-bubble: var(--tint);
+  --user-bubble-text: var(--text);
+
+  --table-header: var(--tint);
+  --table-stripe: #242320;
+  --table-border: var(--line);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-brand: var(--brand);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-source-pill-bg: var(--source-pill-bg);
+  --color-source-pill-text: var(--source-pill-text);
+  --color-source-pill-border: var(--source-pill-border);
+  --color-status-ready: var(--status-ready);
+  --color-status-processing: var(--status-processing);
+  --color-status-error: var(--status-error);
+  --color-user-bubble: var(--user-bubble);
+  --color-user-bubble-text: var(--user-bubble-text);
+  --color-table-header: var(--table-header);
+  --color-table-stripe: var(--table-stripe);
+  --color-table-border: var(--table-border);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+/* ============================================================
+   BASE
+   ============================================================ */
+
+html {
+  font-size: 16px;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+}
+
+/* Soft color cross-fade on theme toggle — short and calm, never jarring.
+   Honors reduced-motion preferences. */
+@media (prefers-reduced-motion: no-preference) {
+  body,
+  body * {
+    transition-property: background-color, border-color, color, fill, stroke;
+    transition-duration: 180ms;
+    transition-timing-function: ease;
+  }
+}
+
+::selection {
+  background: color-mix(in srgb, var(--brand) 25%, transparent);
+}
+
+/* Scrollbar — thin, tone-matched */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--line);
+  border-radius: 999px;
+}
+
+/* ============================================================
+   MARKDOWN PROSE — sans-serif, calm headings
+   ============================================================ */
+
+.prose {
+  --tw-prose-body: var(--foreground);
+  --tw-prose-headings: var(--foreground);
+  --tw-prose-links: var(--brand-deep);
+  --tw-prose-bold: var(--foreground);
+  --tw-prose-code: var(--foreground);
+  --tw-prose-pre-bg: #26251f;
+  --tw-prose-pre-code: #edebe4;
+  line-height: 1.7;
+}
+.dark .prose {
+  --tw-prose-links: var(--brand-deep);
+  --tw-prose-pre-bg: #171614;
+}
+
+.prose pre {
+  overflow-x: auto;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+}
+
+/* Inline code */
+.prose code:not(pre code) {
+  background: var(--muted);
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  font-size: 0.85em;
+  font-family: var(--font-mono);
+  border: 1px solid var(--border);
+}
+
+/* Tables */
+.prose table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9em;
+  border: 1px solid var(--table-border);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.prose thead {
+  background: var(--table-header);
+}
+
+.prose th {
+  font-weight: 500;
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 2px solid var(--table-border);
+  font-size: 0.85em;
+  letter-spacing: 0.03em;
+  color: var(--muted-foreground);
+}
+
+.prose td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--table-border);
+  vertical-align: top;
+}
+
+.prose tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.prose tbody tr:nth-child(even) {
+  background: var(--table-stripe);
+}
+
+.prose blockquote {
+  border-left-color: var(--brand);
+  border-left-width: 3px;
+  color: var(--muted-foreground);
+}
+
+.prose hr {
+  border-color: var(--border);
+}
+
+/* Headings: medium weight — restraint over impact */
+.prose h1, .prose h2, .prose h3, .prose h4 {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+/* ============================================================
+   SYNTAX HIGHLIGHTING — GitHub-inspired
+   ============================================================ */
+
+.hljs { background: var(--muted); color: var(--foreground); }
+.hljs-comment, .hljs-quote { color: var(--muted-foreground); font-style: italic; }
+.hljs-keyword, .hljs-selector-tag { color: #d73a49; }
+.hljs-string, .hljs-addition { color: #032f62; }
+.hljs-number { color: #005cc5; }
+.hljs-built_in, .hljs-type { color: #6f42c1; }
+.hljs-function .hljs-title, .hljs-title.function_ { color: #6f42c1; }
+.hljs-attr { color: #005cc5; }
+.hljs-variable { color: #e36209; }
+.hljs-params { color: #e36209; }
+.dark .hljs-string, .dark .hljs-addition { color: #9ecbff; }
+.dark .hljs-number { color: #79c0ff; }
+.dark .hljs-keyword, .dark .hljs-selector-tag { color: #ff7b72; }
+.dark .hljs-built_in, .dark .hljs-type { color: #d2a8ff; }
+.dark .hljs-function .hljs-title, .dark .hljs-title.function_ { color: #d2a8ff; }
+.dark .hljs-attr { color: #79c0ff; }
+.dark .hljs-variable { color: #ffa657; }
+.dark .hljs-params { color: #ffa657; }
+
+/* ============================================================
+   ANIMATIONS
+   ============================================================ */
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out;
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-slide-up {
+  animation: slide-up 0.3s ease-out;
+}
+
+@keyframes pulse-dot {
+  0%, 80%, 100% { opacity: 0.3; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.animate-slide-in-right {
+  animation: slide-in-right 0.25s ease-out;
+}
+
+/* ============================================================
+   DOCUMENT LIBRARY
+   ============================================================ */
+
+/* Diagonal stripe pattern for card thumbnails */
+.doc-thumb-pattern {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0,
+    transparent 7px,
+    var(--line) 7px,
+    var(--line) 8px
+  );
+  opacity: 0.5;
+}

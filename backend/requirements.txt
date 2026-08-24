@@ -1,0 +1,29 @@
+# Django
+Django>=5.0,<6.0
+djangorestframework>=3.14
+djangorestframework-simplejwt>=5.3
+django-cors-headers>=4.3
+
+# Database
+psycopg2-binary>=2.9
+dj-database-url>=2.1
+
+# Celery
+celery>=5.3
+redis>=5.0
+
+# RAG Pipeline
+sentence-transformers>=3.3
+pgvector>=0.3
+PyMuPDF>=1.24
+numpy>=1.24
+langdetect>=1.0.9  # BM25 query language detection (retrieval.py)
+
+# Utilities
+python-dotenv>=1.0
+gunicorn>=21.2
+uvicorn>=0.27
+requests>=2.31
+
+# LLM (Groq cloud API)
+groq>=0.11

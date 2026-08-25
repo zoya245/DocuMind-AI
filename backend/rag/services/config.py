@@ -90,14 +90,18 @@ BROAD_QUERY_KEYWORDS = getattr(settings, "BROAD_QUERY_KEYWORDS", [
     "tous", "toutes", "all", "entire", "tout", "ensemble",
 ])
 
-# BM25 text search config — 'simple' matches literal tokens with no
-# stemming/stopword filtering, so queries in any language hit the stored
-# tsvector the same way. Per-language configs ('french'/'english') broke
-# cross-lingual retrieval: a French-stemmed column never matched English
-# query lexemes. The generated column (migration 0008) and the tsquery in
-# rag/services/retrieval.py must stay on the same config. Reintroduce
-# per-language configs only together with per-document column language.
-BM25_LANGUAGE = getattr(settings, "BM25_LANGUAGE", "simple")
+# BM25 text search config — deliberately NOT an environment setting.
+# 'simple' matches literal tokens with no stemming/stopword filtering, so
+# queries in any language hit the stored tsvector the same way. Per-language
+# configs ('french'/'english') broke cross-lingual retrieval: a French-stemmed
+# column never matched English query lexemes.
+#
+# The tsvector column's language is baked into the DB by migration
+# 0008_simple_text_search_config (generated columns cannot be ALTERed) — so a
+# runtime setting here could drift from the schema and silently break matching.
+# Both sides must change together: edit this constant AND ship a new migration
+# recreating the column + GIN index, plus per-document language handling.
+BM25_LANGUAGE = "simple"
 
 # LLM (Groq cloud API)
 GROQ_API_KEY = getattr(settings, "GROQ_API_KEY", "")

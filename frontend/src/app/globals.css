@@ -1,16 +1,16 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 @import "tw-animate-css";
 @import "@clerk/ui/themes/shadcn.css";
 
 @custom-variant dark (&:is(.dark *));
 
 /* ============================================================
-   DESIGN TOKENS — "Nebula" purple gradient theme
+   DESIGN TOKENS â€” "Nebula" purple gradient theme
    Deep purple gradient surfaces + signature accent gradient
-   (#ff6ec7 → #a855f7 → #6366f1) shared by both modes.
+   (#ff6ec7 â†’ #a855f7 â†’ #6366f1) shared by both modes.
    Core tokens (--bg-top, --surface, --accent-grad, ...) are
    aliased into the component tokens below so themes switch by
-   changing token values only — no per-component overrides.
+   changing token values only â€” no per-component overrides.
    ============================================================ */
 
 :root {
@@ -24,12 +24,12 @@
   --bg-top: #faf8fc;         /* lavender-white gradient start */
   --bg-bottom: #f1ebf7;      /* lavender-white gradient end */
   --surface: #ffffff;        /* cards / panels */
-  --surface-2: #eee7f5;      /* one step darker — pills, hover, bubbles */
+  --surface-2: #eee7f5;      /* one step darker â€” pills, hover, bubbles */
   --brand: #9333ea;          /* primary accent as icon/indicator (3:1 on light bg) */
   --brand-strong: #7c3aed;   /* filled buttons (white label clears AA) */
   --brand-deep: #6d28d9;     /* accent as text/links on light bg (AA) */
-  --text: #2a1f33;           /* primary text — deep charcoal-purple */
-  --text-muted: #8a7d94;     /* secondary text — muted purple-gray */
+  --text: #2a1f33;           /* primary text â€” deep charcoal-purple */
+  --text-muted: #8a7d94;     /* secondary text â€” muted purple-gray */
   --line: rgba(30, 20, 40, 0.08);           /* low-opacity dark border */
   --hover-tint: rgba(30, 20, 40, 0.05);     /* subtle hover shift */
   --tint: var(--surface-2);
@@ -65,7 +65,7 @@
   --muted: var(--tint);
   --muted-foreground: var(--text-muted);
 
-  /* Hover tint token — deliberately neutral, not colored */
+  /* Hover tint token â€” deliberately neutral, not colored */
   --accent: var(--hover-tint);
   --accent-foreground: var(--text);
 
@@ -82,9 +82,9 @@
   --chart-4: #a89860;
   --chart-5: #8f8398;
 
-  --radius: 0.75rem; /* 12px base rounding — pills/cards round further */
+  --radius: 0.75rem; /* 12px base rounding â€” pills/cards round further */
 
-  /* Sidebar matches the page tone — no contrasting slab in either mode */
+  /* Sidebar matches the page tone â€” no contrasting slab in either mode */
   --sidebar: rgba(255, 255, 255, 0.45);
   --sidebar-foreground: var(--text);
   --sidebar-primary: var(--brand-strong);
@@ -94,16 +94,16 @@
   --sidebar-border: var(--line);
   --sidebar-ring: var(--grad-purple);
 
-  /* Source pills — quiet purple tint */
+  /* Source pills â€” quiet purple tint */
   --source-pill-bg: #efe7f8;
   --source-pill-text: #6b21a8;
   --source-pill-border: #e2d5f1;
 
   --status-ready: var(--brand-strong);
-  --status-processing: #8a611e; /* amber — distinct from the purple accent */
+  --status-processing: #8a611e; /* amber â€” distinct from the purple accent */
   --status-error: #a84e42;
 
-  /* User message — soft lavender bubble; assistant stays flush on bg */
+  /* User message â€” soft lavender bubble; assistant stays flush on bg */
   --user-bubble: var(--surface-2);
   --user-bubble-text: var(--text);
 
@@ -117,12 +117,12 @@
   --bg-top: #1a1225;         /* deep near-black purple gradient start */
   --bg-bottom: #2a1a35;      /* deep near-black purple gradient end */
   --surface: #2e2438;        /* cards / panels */
-  --surface-2: #352a42;      /* one step lighter — pills, hover, bubbles */
+  --surface-2: #352a42;      /* one step lighter â€” pills, hover, bubbles */
   --brand: #c084fc;          /* brightened violet for icons/indicators */
   --brand-strong: #a855f7;   /* filled buttons (dark label passes AA) */
   --brand-deep: #d8b4fe;     /* accent as text/links on dark bg */
-  --text: #f5f3f7;           /* primary text — soft white */
-  --text-muted: #9b8fa8;     /* secondary text — gray-purple */
+  --text: #f5f3f7;           /* primary text â€” soft white */
+  --text-muted: #9b8fa8;     /* secondary text â€” gray-purple */
   --line: rgba(255, 255, 255, 0.08);        /* low-opacity white border */
   --hover-tint: rgba(255, 255, 255, 0.06);  /* subtle hover shift */
   --tint: var(--surface-2);
@@ -186,7 +186,7 @@
   --source-pill-border: rgba(255, 255, 255, 0.1);
 
   --status-ready: var(--brand);
-  --status-processing: #cfa15c; /* amber — distinct from the purple accent */
+  --status-processing: #cfa15c; /* amber â€” distinct from the purple accent */
   --status-error: #cd7b6e;
 
   --user-bubble: var(--surface-2);
@@ -274,7 +274,7 @@ body {
   font-size: 1rem;
 }
 
-/* Soft color cross-fade on theme toggle — short and calm, never jarring.
+/* Soft color cross-fade on theme toggle â€” short and calm, never jarring.
    Honors reduced-motion preferences. */
 @media (prefers-reduced-motion: no-preference) {
   body,
@@ -289,7 +289,7 @@ body {
   background: color-mix(in srgb, var(--grad-purple) 25%, transparent);
 }
 
-/* Scrollbar — thin, tone-matched */
+/* Scrollbar â€” thin, tone-matched */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--text-muted) transparent;
@@ -308,7 +308,7 @@ body {
 }
 
 /* ============================================================
-   APP FRAME — floating rounded card over the gradient page
+   APP FRAME â€” floating rounded card over the gradient page
    ============================================================ */
 
 .app-frame {
@@ -325,7 +325,7 @@ body {
   );
 }
 
-/* Nebula glow — one corner of the card, behind all content.
+/* Nebula glow â€” one corner of the card, behind all content.
    Pink-purple blur whose intensity is themed via tokens. */
 .app-frame::before {
   content: "";
@@ -393,8 +393,8 @@ body {
 }
 
 /* ============================================================
-   GLOWING ORB — empty-state focal element
-   Radial blue→purple→pink core, identical across themes;
+   GLOWING ORB â€” empty-state focal element
+   Radial blueâ†’purpleâ†’pink core, identical across themes;
    ambient glow strength is themed via --orb-glow.
    ============================================================ */
 
@@ -444,7 +444,7 @@ body {
 }
 
 /* ============================================================
-   INPUT BAR — plain surface card (no gradient treatment)
+   INPUT BAR â€” plain surface card (no gradient treatment)
    ============================================================ */
 
 .input-frame {
@@ -469,7 +469,7 @@ body {
 }
 
 /* ============================================================
-   MARKDOWN PROSE — sans-serif, calm headings
+   MARKDOWN PROSE â€” sans-serif, calm headings
    ============================================================ */
 
 .prose {
@@ -553,7 +553,7 @@ body {
   border-color: var(--border);
 }
 
-/* Headings: medium weight — restraint over impact */
+/* Headings: medium weight â€” restraint over impact */
 .prose h1, .prose h2, .prose h3, .prose h4 {
   font-family: var(--font-sans);
   font-weight: 500;
@@ -562,7 +562,7 @@ body {
 }
 
 /* ============================================================
-   SYNTAX HIGHLIGHTING — GitHub-inspired
+   SYNTAX HIGHLIGHTING â€” GitHub-inspired
    ============================================================ */
 
 .hljs { background: var(--muted); color: var(--foreground); }

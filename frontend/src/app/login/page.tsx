@@ -4,8 +4,11 @@ import { useEffect } from "react";
 import { SignIn } from "@clerk/nextjs";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useRouter } from "next/navigation";
-import { BookOpen } from "lucide-react";
 
+/**
+ * Default Clerk sign-in screen — no custom chrome or theming beyond the
+ * global ClerkProvider appearance (shadcn theme) set in app/layout.tsx.
+ */
 export default function LoginPage() {
   const { isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
@@ -18,7 +21,7 @@ export default function LoginPage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-background">
+      <div className="flex h-screen items-center justify-center bg-background">
         <div className="h-6 w-6 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
       </div>
     );
@@ -27,21 +30,8 @@ export default function LoginPage() {
   if (isAuthenticated) return null;
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-muted/30">
-      <div className="w-full max-w-sm space-y-8 animate-fade-in">
-        <div className="flex flex-col items-center gap-3">
-          <div className="accent-grad-bg flex items-center justify-center w-14 h-14 rounded-2xl text-white shadow-md shadow-primary/20">
-            <BookOpen className="h-7 w-7" />
-          </div>
-          <div className="text-center">
-            <h1 className="text-2xl font-bold tracking-tight">RAG Assistant</h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Chat with your documents using AI
-            </p>
-          </div>
-        </div>
-        <SignIn signUpUrl="/sign-up" forceRedirectUrl="/" />
-      </div>
+    <div className="flex min-h-screen items-center justify-center bg-background">
+      <SignIn signUpUrl="/sign-up" forceRedirectUrl="/" />
     </div>
   );
 }

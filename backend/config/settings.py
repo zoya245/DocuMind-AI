@@ -31,16 +31,52 @@ def _fallback_clerk_publishable_key() -> str:
 
 os.environ.setdefault("CLERK_PUBLISHABLE_KEY", _fallback_clerk_publishable_key())
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
-if not SECRET_KEY:
-    raise RuntimeError(
-        "DJANGO_SECRET_KEY is not set. Define it in your .env file — "
-        'generate one with: python -c "import secrets; print(secrets.token_urlsafe(50))"'
-    )
-
+# DEBUG must be explicitly opted into for local dev; it defaults to False so
+# an unconfigured deployment fails safe rather than leaking debug output.
 DEBUG = os.environ.get("DEBUG", "False").lower() in ("true", "1", "yes")
 
+# Well-known fallback used ONLY when DEBUG=True and no key is provided, so a
+# fresh clone boots without secrets. Never valid in production (guarded below).
+_INSECURE_DEV_SECRET_KEY = "django-insecure-dev-only-do-not-use-in-production"
+
+DJANGO_SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not DJANGO_SECRET_KEY:
+    if DEBUG:
+        DJANGO_SECRET_KEY = _INSECURE_DEV_SECRET_KEY
+    else:
+        raise RuntimeError(
+            "DJANGO_SECRET_KEY is not set and DEBUG=False. Define it in your "
+            ".env file — generate one with: "
+            'python -c "import secrets; print(secrets.token_urlsafe(50))"'
+        )
+if not DEBUG and (
+    DJANGO_SECRET_KEY == _INSECURE_DEV_SECRET_KEY
+    or DJANGO_SECRET_KEY.startswith("your-secret")
+):
+    # Production-readiness guard: a placeholder/known key makes sessions and
+    # password reset tokens forgeable. Fail loudly at startup instead.
+    raise RuntimeError(
+        "Refusing to start with DEBUG=False and a placeholder/insecure "
+        "DJANGO_SECRET_KEY. Generate a real one: "
+        'python -c "import secrets; print(secrets.token_urlsafe(50))"'
+    )
+
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+if not DEBUG and "*" in ALLOWED_HOSTS:
+    raise RuntimeError(
+        "ALLOWED_HOSTS must not contain '*' while DEBUG=False — it disables "
+        "the Host-header check (request forgery / cache-poisoning vector). "
+        "List explicit hostnames instead."
+    )
+
+# Production hardening — only meaningful (and only enabled) outside DEBUG,
+# since SSL redirect breaks plain-HTTP localhost development.
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
+SECRET_KEY = DJANGO_SECRET_KEY
 
 INSTALLED_APPS = [
     "django.contrib.admin",

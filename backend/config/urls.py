@@ -17,3 +17,6 @@ urlpatterns = [
 # NOTE: MEDIA_* is intentionally NOT served here. Uploaded files and
 # thumbnails go through owner-authenticated API views
 # (DocumentFileView / DocumentThumbnailView) instead of static().
+# If Django static() media serving is ever reintroduced for dev, keep it
+# strictly behind DEBUG=True — a real deployment must serve files from
+# Nginx/S3/CDN, never from the application process.

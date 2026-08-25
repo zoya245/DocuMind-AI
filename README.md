@@ -190,7 +190,7 @@ Two packages:
 
 **CORS:** `CORS_ALLOWED_ORIGINS` from env (default `http://localhost:3000`).
 
-**Media:** stored under `media/`, served by Django in `DEBUG` mode at `/media/...`.
+**Media:** stored under `media/`, but **never served by Django** — files stream through owner-authenticated API views (`DocumentFileView` / `DocumentThumbnailView`). A real deployment should move storage to Nginx/S3/CDN.
 
 All RAG-specific values are read in `rag/services/config.py` through `getattr(settings, ..., fallback)` so every knob has a safe default — see §8 for the complete table.
 
@@ -336,7 +336,7 @@ flowchart TD
     S1 --> S2["2. Query expansion (default OFF)<br/>Ollama paraphrases ×3, embeddings averaged<br/>LRU cache (128)"]
     S2 --> S3["3. Embed query (multilingual-e5-large)"]
     S3 --> VEC["4a. Vector search<br/>pgvector CosineDistance, HNSW-accelerated<br/>owner + status='ready' filter, score = 1 − distance<br/>(VECTOR_TOP_K = 12)"]
-    S3 --> BM25["4b. BM25 search<br/>ts_rank(text_search, websearch_to_tsquery('french', q))<br/>websearch syntax: safe on untrusted input<br/>(BM25_TOP_K = 12)"]
+    S3 --> BM25["4b. BM25 search<br/>ts_rank(text_search, websearch_to_tsquery('simple', q))<br/>websearch syntax: safe on untrusted input<br/>(BM25_TOP_K = 12)"]
     VEC -- "hybrid mode:<br/>concurrent (ThreadPoolExecutor)" --> RRF
     BM25 --> RRF["5. Reciprocal Rank Fusion<br/>score += 1/(RRF_K=60 + rank) per list<br/>keep top final_k"]
     RRF --> CE["6. Cross-encoder rerank (ON)<br/>ms-marco-MiniLM-L-6-v2 scores (question, chunk) pairs<br/>keep top 8 (10 for broad queries)"]
@@ -527,6 +527,9 @@ From `.env.example` (all optional — every value has a code default):
 
 ```env
 # Django
+# Local dev: DEBUG=True (placeholder secret auto-used if left blank).
+# Production (DEBUG=False): a real DJANGO_SECRET_KEY is REQUIRED and
+# ALLOWED_HOSTS must not contain '*'.
 DJANGO_SECRET_KEY=your-secret-key-change-in-production
 DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
@@ -601,7 +604,7 @@ Centralized in `rag/services/config.py` with safe defaults:
 | `TOP_K` | 4 | final chunks fed to the LLM |
 | `VECTOR_TOP_K` / `BM25_TOP_K` | 12 / 12 | per-search candidate pools (+4 each for broad queries) |
 | `RRF_K` | 60 | Reciprocal Rank Fusion constant |
-| `RRF_THRESHOLD` / `RERANK_THRESHOLD` | 0.0 / 0.0 | post-fusion / post-rerank cutoffs (0 = off) |
+| `RRF_THRESHOLD` / `RERANK_THRESHOLD` | 0.013 / −2.0 | post-fusion / post-rerank cutoffs — calibrated (see below) |
 | `SIMILARITY_THRESHOLD` | 0.3 | cosine cutoff in pure-vector mode |
 | `ENABLE_RERANKING` | True | cross-encoder stage toggle |
 | `RERANK_MODEL` | `cross-encoder/ms-marco-MiniLM-L-6-v2` | reranker checkpoint |
@@ -609,7 +612,9 @@ Centralized in `rag/services/config.py` with safe defaults:
 | `BROAD_QUERY_TOP_K` / `BROAD_QUERY_RERANK_TOP_K` | 10 / 10 | config-only broad-query overrides |
 | `ENABLE_QUERY_EXPANSION` / `QUERY_EXPANSION_COUNT` | False / 3 | LLM paraphrase expansion |
 | `BROAD_QUERY_KEYWORDS` | ~30 bilingual terms | broad-query detector list |
-| `BM25_LANGUAGE` | `"simple"` | tsquery/tsvector language config (language-agnostic; migration 0008) |
+| `BM25_LANGUAGE` | `"simple"` (hardcoded) | tsvector/tsquery language config — deliberately **not** an env setting: the generated column is fixed by migration 0008 and cannot be ALTERed, so a runtime setting could silently drift from the schema. Changing it requires a new migration + this constant together. |
+
+**Threshold calibration:** `RRF_THRESHOLD=0.013` and `RERANK_THRESHOLD=-2.0` are midpoints between the irrelevant-max and relevant-min score distributions observed over 12 relevant + 12 irrelevant probe questions through the full hybrid pipeline (methodology + reproduction: comments in `rag/services/config.py`, script at `scripts/calibrate_thresholds.py`) — chosen conservatively so obvious noise is filtered without risking true positives.
 | `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | `http://localhost:11434` / `llama3.2:3b` | generation endpoint |
 | `OLLAMA_GENERATION_TIMEOUT` / `OLLAMA_KEEP_ALIVE` | 300 s / `"30m"` | request timeout / model residency |
 | `MAX_FILE_SIZE_MB` / `ALLOWED_FILE_TYPES` | 20 / pdf, txt, md | upload limits |
@@ -626,7 +631,7 @@ Repo-root helpers (run with the project venv):
 | `test_pipeline.py` | End-to-end pipeline smoke test. |
 | `create_sample_pdf.py` | Generates `sample.pdf` fixtures used for testing uploads. |
 | `rag_skeleton.py` | Original single-file prototype of the whole RAG loop (kept for reference; paired with `requirements-skeleton.txt`). |
-| `backend/reindex.py` | Maintenance script: bootstraps Django, then for every `ready` document of **hardcoded owner_id=1** — extracts text, deletes old chunks, re-chunks with current parameters (prints avg/min/max/median sizes), re-embeds, bulk-inserts, updates counts; ends with a verification pass. Used to migrate existing documents after tuning chunking settings. |
+| `backend/reindex.py` | Maintenance script: re-extracts, deletes old chunks, re-chunks with current parameters (prints avg/min/max/median sizes), re-embeds, bulk-inserts, updates counts for every `ready` document — across **all owners by default**, or a single user via `--owner-id <id>`; ends with a scope-aware verification pass. Used to migrate existing documents after tuning chunking settings. |
 
 Design/spec documents also live at the root: `BACKEND_ARCHITECTURE.md`, `conception-local-rag-assistant.md`, `CDC_RAG_Django_NextJS.md`, `PROGRESS.md`.
 
@@ -665,8 +670,10 @@ celery -A config worker -l info       # separate terminal
 # frontend
 cd frontend
 npm install
-npm run dev                           # :3000
+npm run dev                           # :3000 (turbopack)
 ```
+
+> Local dev requires `DEBUG=True` in root `.env` (the `.env.example` template ships with it). With `DEBUG=False` the server enforces production checks: real secret key, explicit hosts, SSL/secure cookies.
 
 Then:
 1. Start the frontend and open `http://localhost:3000` — you'll be redirected to `/login`.
@@ -722,11 +729,11 @@ Honest observations useful for future development:
 2. **Dev server in Docker** — the Dockerfile/compose run `manage.py runserver`; gunicorn/uvicorn are in requirements but unused. No non-root user, no collectstatic step.
 3. **Unused dependencies** — `dj-database-url`, `gunicorn`, `uvicorn` declared but not referenced.
 4. **`reindex.py` hardcodes `owner_id=1`** — fine for single-user dev, not multi-user tooling.
-5. **tsvector language fixed at DB level** (`simple` via migration 0008) while `BM25_LANGUAGE` remains a runtime setting — changing the setting alone won't change the generated column. `simple` was chosen for language-agnostic matching; per-language configs require a new migration plus query-side changes together.
-6. **Thresholds effectively disabled** — `RRF_THRESHOLD` and `RERANK_THRESHOLD` are 0.0, so no low-quality chunks get filtered post-fusion/rerank.
+5. **tsvector language fixed at DB level** (`simple` via migration 0008) and `BM25_LANGUAGE` in `rag/services/config.py` is a **hardcoded constant**, not a setting — deliberately, since generated columns can't be ALTERed and a runtime setting could silently drift from the schema. Per-language configs require a new migration recreating the column + GIN index together with the constant change.
+6. **Thresholds are calibrated, not disabled** — `RRF_THRESHOLD=0.013` / `RERANK_THRESHOLD=-2.0` sit between measured relevant/irrelevant score distributions (`scripts/calibrate_thresholds.py`); re-run calibration after major corpus changes.
 7. **Query expansion off by default** — adds latency (extra LLM calls); left as an opt-in experiment.
 8. **Frontend niceties missing** — no message edit/regenerate, no pagination controls (only first page `results` used), API base URL fallback duplicated across a few files.
 9. **Beat without periodic tasks** — the scheduler service runs although nothing is scheduled yet (ready for future cleanup/summary jobs).
-10. **Security defaults are dev-grade** — insecure default `SECRET_KEY`, `DEBUG=True`, media served by Django in DEBUG; harden before any real deployment.
+10. **Security defaults are now fail-safe** — `DEBUG` defaults to False; production startup refuses placeholder secrets, wildcard hosts, and runs without SSL/secure-cookie flags. Media is never served by Django. Remaining dev-grade aspects: local dev uses an insecure fallback secret when `DEBUG=True`, and Docker still runs `runserver`.
 11. **Legacy JWT endpoints remain** — `/api/auth/login|refresh|logout` still work via the SimpleJWT fallback authenticator but are unused; remove them once no tooling depends on them.
 12. **Existing local users orphaned by Clerk switch** — rows in `auth_user` created before the Clerk migration don't match any Clerk `sub`; new accounts are provisioned on first Clerk-authenticated request.

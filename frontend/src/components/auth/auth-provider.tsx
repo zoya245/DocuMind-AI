@@ -2,23 +2,20 @@
 
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
-  useState,
+  useMemo,
 } from "react";
 import { useRouter } from "next/navigation";
 import {
-  setTokens,
-  clearTokens,
-  restoreTokens,
-  logout as authLogout,
-} from "@/lib/auth";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
+  useAuth as useClerkAuth,
+  useClerk,
+  useUser,
+} from "@clerk/nextjs";
+import { setTokenGetter, clearTokenGetter } from "@/lib/auth";
 
 interface User {
-  id: number;
+  id: string;
   username: string;
 }
 
@@ -26,71 +23,49 @@ interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  /** Sends the user to the Clerk sign-in screen. */
+  login: () => void;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/**
+ * Adapter over Clerk that preserves the app's original useAuth() contract
+ * (user / isAuthenticated / isLoading / login / logout), so feature
+ * components stay untouched. Also bridges Clerk's token getter into the
+ * plain-fetch API layer (lib/api.ts).
+ */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { isLoaded, isSignedIn, getToken, userId } = useClerkAuth();
+  const { user: clerkUser } = useUser();
+  const { signOut } = useClerk();
   const router = useRouter();
 
   useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    const { access } = restoreTokens();
-    if (access && storedUser) {
-      try {
-        setUser(JSON.parse(storedUser));
-      } catch {
-        clearTokens();
-      }
-    }
-    setIsLoading(false);
-  }, []);
+    setTokenGetter(getToken);
+    return () => clearTokenGetter();
+  }, [getToken]);
 
-  const login = useCallback(
-    async (username: string, password: string) => {
-      const res = await fetch(`${API_BASE}/auth/login/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
+  const value = useMemo<AuthContextValue>(() => {
+    const username =
+      clerkUser?.username ??
+      clerkUser?.firstName ??
+      clerkUser?.primaryEmailAddress?.emailAddress.split("@")[0] ??
+      "you";
 
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Login failed");
-      }
+    return {
+      user: isSignedIn && userId ? { id: userId, username } : null,
+      isAuthenticated: !!isSignedIn,
+      isLoading: !isLoaded,
+      login: () => router.push("/login"),
+      logout: async () => {
+        await signOut({ redirectUrl: "/login" });
+      },
+    };
+  }, [isLoaded, isSignedIn, userId, clerkUser, signOut, router]);
 
-      const data = await res.json();
-      setTokens(data.access, data.refresh);
-      localStorage.setItem("user", JSON.stringify(data.user));
-      setUser(data.user);
-      router.push("/");
-    },
-    [router]
-  );
-
-  const logout = useCallback(async () => {
-    await authLogout();
-    setUser(null);
-    router.push("/login");
-  }, [router]);
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isAuthenticated: !!user,
-        isLoading,
-        login,
-        logout,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {

@@ -6,7 +6,7 @@ import type { Conversation, Message } from "@/types/api";
 
 const QK = {
   conversations: ["conversations"] as const,
-  messages: (id: number) => ["messages", id] as const,
+  messages: (id: string) => ["messages", id] as const,
 };
 
 export function useConversations() {
@@ -30,14 +30,14 @@ export function useCreateConversation() {
 export function useDeleteConversation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => apiFetch("DELETE", `/conversations/${id}/`),
+    mutationFn: (id: string) => apiFetch("DELETE", `/conversations/${id}/`),
     onSuccess: () => qc.invalidateQueries({ queryKey: QK.conversations }),
   });
 }
 
-export function useMessages(conversationId: number | null) {
+export function useMessages(conversationId: string | null) {
   return useQuery({
-    queryKey: QK.messages(conversationId ?? 0),
+    queryKey: QK.messages(conversationId ?? ""),
     // The backend returns the full, unpaginated history for this endpoint.
     queryFn: () =>
       apiFetch<Message[]>("GET", `/conversations/${conversationId}/messages/`),

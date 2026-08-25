@@ -23,11 +23,12 @@ export function NavRail() {
   const ThemeIcon = !mounted ? Moon : theme === "dark" ? Sun : Moon;
 
   return (
-    <nav className="flex h-full w-16 shrink-0 flex-col items-center border-r border-border bg-sidebar py-4">
+    <nav className="relative flex h-full w-16 shrink-0 flex-col items-center border-r border-border bg-sidebar py-4">
       <Link
         href="/chat"
         title="RAG Assistant"
-        className="mb-8 flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary"
+        aria-label="RAG Assistant"
+        className="accent-grad-bg motion-pop mb-8 flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-[0_4px_14px_-4px_rgba(168,85,247,0.55)]"
       >
         <FileText className="h-5 w-5" />
       </Link>
@@ -42,9 +43,9 @@ export function NavRail() {
               href={item.href}
               title={item.label}
               className={cn(
-                "flex w-14 flex-col items-center gap-1 rounded-lg py-2.5 text-[11px] transition-colors",
+                "motion-pop relative flex w-14 flex-col items-center gap-1 rounded-xl py-2.5 text-[11px]",
                 active
-                  ? "bg-primary/10 font-medium text-primary"
+                  ? "accent-bar bg-primary/10 font-medium text-primary"
                   : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
               )}
             >
@@ -59,7 +60,7 @@ export function NavRail() {
         <button
           onClick={toggleTheme}
           title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+          className="motion-pop flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-accent/60 hover:text-foreground"
         >
           <ThemeIcon className="h-4 w-4" />
         </button>

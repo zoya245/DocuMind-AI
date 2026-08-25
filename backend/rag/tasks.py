@@ -10,7 +10,7 @@ from django.db import transaction
     retry_jitter=True,
     max_retries=5,
 )
-def ingest_document_task(self, document_id: int):
+def ingest_document_task(self, document_id: str):
     from rag.models import Document
     from rag.services.ingestion import ingest_document
 
@@ -26,7 +26,7 @@ def ingest_document_task(self, document_id: int):
         raise
 
 
-def mark_ingest_failed(document_id: int, exc: Exception) -> None:
+def mark_ingest_failed(document_id: str, exc: Exception) -> None:
     """Best-effort terminal-failure marker (audit finding #7).
 
     Uses a queryset update instead of instance .save(): the document may have

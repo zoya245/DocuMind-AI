@@ -6,8 +6,13 @@ import { useRouter } from "next/navigation";
 import { getAccessToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Download, Loader2 } from "lucide-react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import dynamic from "next/dynamic";
+
+// Markdown (react-markdown + remark-gfm) is only needed for txt/md previews
+// after the file text arrives — keep it out of the route's initial bundle.
+const MarkdownContent = dynamic(() => import("@/components/markdown"), {
+  ssr: false,
+});
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
@@ -21,7 +26,7 @@ export default function DocumentViewPage({
   const router = useRouter();
 
   const [doc, setDoc] = useState<{
-    id: number;
+    id: string;
     title: string;
     file_type: string;
     status: string;
@@ -42,47 +47,52 @@ export default function DocumentViewPage({
   useEffect(() => {
     if (!isAuthenticated || !id) return;
 
-    const token = getAccessToken();
-    if (!token) return;
-
     let revoked = false;
     let createdUrl: string | null = null;
 
-    fetch(`${API_BASE}/documents/${id}/`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => {
-        if (res.status === 404) throw new Error("Document not found");
-        if (!res.ok) throw new Error(`Request failed (${res.status})`);
-        return res.json();
-      })
-      .then(async (data) => {
+    (async () => {
+      const token = await getAccessToken();
+      if (!token) return;
+
+      const authHeaders = { Authorization: `Bearer ${token}` };
+
+      try {
+        // Metadata and original file are independent — fetch in parallel.
+        // (Previously the file fetch waited on the metadata round-trip,
+        // adding a full API latency to first paint.)
+        const [metaRes, fileRes] = await Promise.all([
+          fetch(`${API_BASE}/documents/${id}/`, { headers: authHeaders }),
+          fetch(`${API_BASE}/documents/${id}/file/`, { headers: authHeaders }),
+        ]);
+
+        if (metaRes.status === 404) throw new Error("Document not found");
+        if (!metaRes.ok) throw new Error(`Request failed (${metaRes.status})`);
+        if (!fileRes.ok) throw new Error("Failed to fetch document file");
+        if (revoked) return;
+
+        const data = await metaRes.json();
         if (revoked) return;
         setDoc(data);
 
-        const res = await fetch(`${API_BASE}/documents/${id}/file/`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok) throw new Error("Failed to fetch document file");
-        if (revoked) return;
-
         if (data.file_type === "pdf") {
-          const blob = await res.blob();
+          const blob = await fileRes.blob();
           createdUrl = URL.createObjectURL(blob);
           if (!revoked) setBlobUrl(createdUrl);
         } else {
-          const text = await res.text();
+          const text = await fileRes.text();
           if (revoked) return;
           setContent(text);
         }
         setLoading(false);
-      })
-      .catch((err: Error) => {
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Failed to load document";
         if (!revoked) {
-          setError(err.message || "Failed to load document");
+          setError(message);
           setLoading(false);
         }
-      });
+      }
+    })();
 
     return () => {
       revoked = true;
@@ -170,7 +180,7 @@ export default function DocumentViewPage({
 
         {!loading && !error && doc?.file_type === "md" && content && (
           <div className="max-w-4xl mx-auto px-8 py-8 overflow-auto h-full prose prose-sm dark:prose-invert">
-            <Markdown remarkPlugins={[remarkGfm]}>{content}</Markdown>
+            <MarkdownContent content={content} />
           </div>
         )}
 

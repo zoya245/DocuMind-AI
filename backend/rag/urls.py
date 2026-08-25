@@ -10,22 +10,22 @@ urlpatterns = [
     # Documents
     path("documents/", views.DocumentListCreateView.as_view(), name="document-list"),
     path(
-        "documents/<int:pk>/",
+        "documents/<uuid:pk>/",
         views.DocumentDetailView.as_view(),
         name="document-detail",
     ),
     path(
-        "documents/<int:pk>/file/",
+        "documents/<uuid:pk>/file/",
         views.DocumentFileView.as_view(),
         name="document-file",
     ),
     path(
-        "documents/<int:pk>/thumbnail/",
+        "documents/<uuid:pk>/thumbnail/",
         views.DocumentThumbnailView.as_view(),
         name="document-thumbnail",
     ),
     path(
-        "documents/<int:pk>/chunks/",
+        "documents/<uuid:pk>/chunks/",
         views.DocumentChunksView.as_view(),
         name="document-chunks",
     ),
@@ -36,17 +36,17 @@ urlpatterns = [
         name="conversation-list",
     ),
     path(
-        "conversations/<int:pk>/",
+        "conversations/<uuid:pk>/",
         views.ConversationDeleteView.as_view(),
         name="conversation-delete",
     ),
     path(
-        "conversations/<int:pk>/messages/",
+        "conversations/<uuid:pk>/messages/",
         views.MessageListView.as_view(),
         name="message-list",
     ),
     path(
-        "conversations/<int:pk>/query/",
+        "conversations/<uuid:pk>/query/",
         views.QueryView.as_view(),
         name="query",
     ),

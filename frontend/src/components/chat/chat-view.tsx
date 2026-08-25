@@ -20,7 +20,7 @@ function DocumentsReadyLink() {
     <div className="flex justify-center pb-1">
       <Link
         href="/library"
-        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+        className="motion-pop inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1 text-xs text-muted-foreground hover:text-foreground hover:border-grad-purple/40"
       >
         <FileText className="h-3.5 w-3.5" />
         {ready > 0
@@ -31,12 +31,15 @@ function DocumentsReadyLink() {
   );
 }
 
-export function ChatView({ conversationId }: { conversationId: number }) {
+/** Sentinel id for the in-flight assistant message (not yet persisted). */
+const STREAMING_MESSAGE_ID = "__streaming__";
+
+export function ChatView({ conversationId }: { conversationId: string }) {
   const { data: messages, isLoading } = useMessages(conversationId);
   const { streaming, query, stop } = useQueryStream(conversationId);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  const allMessages: (Message | { role: "assistant"; content: string; sources: Source[]; id: number; created_at: string })[] = [
+  const allMessages: (Message | { role: "assistant"; content: string; sources: Source[]; id: string; created_at: string })[] = [
     ...(messages || []),
   ];
 
@@ -45,7 +48,7 @@ export function ChatView({ conversationId }: { conversationId: number }) {
       role: "assistant",
       content: streaming.content,
       sources: streaming.sources,
-      id: -1,
+      id: STREAMING_MESSAGE_ID,
       created_at: new Date().toISOString(),
     });
   }
@@ -101,25 +104,30 @@ export function ChatView({ conversationId }: { conversationId: number }) {
   if (allMessages.length === 0) {
     return (
       <div className="flex flex-col flex-1 min-h-0">
-        <div className="flex-1 flex items-center justify-center">
-          <div className="flex flex-col items-center text-center animate-fade-in px-4">
-            <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 mb-5">
-              <BookOpen className="h-7 w-7 text-primary" />
+        {/* Empty conversation: orb, copy, and input float together, centered */}
+        <div className="flex-1 flex items-center justify-center min-h-0">
+          <div className="w-full max-w-3xl animate-fade-in">
+            <div className="flex flex-col items-center text-center px-4">
+              <div className="orb orb-pulse mb-5">
+                <BookOpen className="h-7 w-7" />
+              </div>
+              <h2 className="text-lg font-medium tracking-tight mb-1">
+                Ask your documents
+              </h2>
+              <p className="text-sm text-muted-foreground max-w-xs leading-relaxed">
+                Upload research papers, reports, or notes — then ask questions to get cited, sourced answers.
+              </p>
             </div>
-            <h2 className="text-lg font-medium tracking-tight mb-1">
-              Ask your documents
-            </h2>
-            <p className="text-sm text-muted-foreground max-w-xs leading-relaxed">
-              Upload research papers, reports, or notes — then ask questions to get cited, sourced answers.
-            </p>
+            <div className="mt-2">
+              <DocumentsReadyLink />
+            </div>
+            <ChatInput
+              onSend={handleSend}
+              onStop={stop}
+              isStreaming={streaming?.isStreaming || false}
+            />
           </div>
         </div>
-        <DocumentsReadyLink />
-        <ChatInput
-          onSend={handleSend}
-          onStop={stop}
-          isStreaming={streaming?.isStreaming || false}
-        />
       </div>
     );
   }
@@ -134,8 +142,8 @@ export function ChatView({ conversationId }: { conversationId: number }) {
               role={msg.role}
               content={msg.content}
               sources={msg.sources}
-              isStreaming={streaming !== null && "isStreaming" in streaming && streaming.isStreaming && msg.id === -1}
-              onRelaunch={msg.id !== -1 ? () => handleRelaunch(index) : undefined}
+              isStreaming={streaming !== null && "isStreaming" in streaming && streaming.isStreaming && msg.id === STREAMING_MESSAGE_ID}
+              onRelaunch={msg.id !== STREAMING_MESSAGE_ID ? () => handleRelaunch(index) : undefined}
             />
           ))}
           <div ref={bottomRef} />

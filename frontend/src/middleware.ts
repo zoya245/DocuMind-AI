@@ -1,18 +1,15 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 
-const publicPaths = ["/login"];
-
-export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-
-  if (publicPaths.some((p) => pathname.startsWith(p))) {
-    return NextResponse.next();
-  }
-
-  return NextResponse.next();
-}
+// Routes are public by default; pages guard themselves client-side
+// (useRequireAuth -> /login renders the Clerk <SignIn /> component).
+export default clerkMiddleware();
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
+  matcher: [
+    // Run Clerk on all non-static routes...
+    "/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)",
+    "/(api|trpc)(.*)",
+    // ...plus Clerk's auto-proxy path
+    "/__clerk/:path*",
+  ],
 };

@@ -9,7 +9,7 @@ export interface RefreshResponse {
 }
 
 export interface Document {
-  id: number
+  id: string
   title: string
   file_type: string
   status: "pending" | "processing" | "ready" | "error"
@@ -23,7 +23,7 @@ export interface Document {
 }
 
 export interface DocumentListItem {
-  id: number
+  id: string
   title: string
   file_type: string
   status: "pending" | "processing" | "ready" | "error"
@@ -34,7 +34,7 @@ export interface DocumentListItem {
 }
 
 export interface Conversation {
-  id: number
+  id: string
   title: string
   is_archived: boolean
   created_at: string
@@ -44,8 +44,8 @@ export interface Conversation {
 export interface Source {
   document: string
   /** Exact citation lookup keys — absent on messages stored before they existed. */
-  document_id?: number
-  chunk_id?: number
+  document_id?: string
+  chunk_id?: string
   position?: number
   excerpt: string
   /**
@@ -60,14 +60,14 @@ export interface Source {
 }
 
 export interface Chunk {
-  id: number
+  id: string
   text: string
   position: number
   token_count: number
 }
 
 export interface Message {
-  id: number
+  id: string
   role: "user" | "assistant"
   content: string
   sources: Source[]

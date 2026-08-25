@@ -6,7 +6,7 @@ import type { Document, DocumentListItem } from "@/types/api";
 
 const QK = {
   documents: ["documents"] as const,
-  document: (id: number) => ["documents", id] as const,
+  document: (id: string) => ["documents", id] as const,
 };
 
 export function useDocuments() {
@@ -22,9 +22,9 @@ export function useDocuments() {
   });
 }
 
-export function useDocument(id: number | null) {
+export function useDocument(id: string | null) {
   return useQuery({
-    queryKey: QK.document(id ?? 0),
+    queryKey: QK.document(id ?? ""),
     queryFn: () => apiFetch<Document>("GET", `/documents/${id}/`),
     enabled: id !== null,
   });
@@ -41,7 +41,7 @@ export function useUploadDocument() {
 export function useDeleteDocument() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => apiFetch("DELETE", `/documents/${id}/`),
+    mutationFn: (id: string) => apiFetch("DELETE", `/documents/${id}/`),
     onSuccess: () => qc.invalidateQueries({ queryKey: QK.documents }),
   });
 }

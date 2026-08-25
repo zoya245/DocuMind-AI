@@ -6,7 +6,30 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _fallback_clerk_publishable_key() -> str:
+    """Dev convenience: derive the Clerk publishable key from the frontend's
+    .env.local when the backend environment does not define one itself.
+
+    Only the *public* NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY is read (it ships to
+    every browser by design); CLERK_SECRET_KEY is never touched. Value is
+    never logged.
+    """
+    candidate = BASE_DIR.parent / "frontend" / ".env.local"
+    try:
+        for line in candidate.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line.startswith("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="):
+                return line.split("=", 1)[1].strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return ""
+
+
+os.environ.setdefault("CLERK_PUBLISHABLE_KEY", _fallback_clerk_publishable_key())
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
@@ -110,7 +133,10 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 # Django REST Framework
 REST_FRAMEWORK = {
+    # Clerk session JWTs are the primary credential; SimpleJWT stays as a
+    # fallback for admin tooling / legacy scripts.
     "DEFAULT_AUTHENTICATION_CLASSES": (
+        "rag.authentication.ClerkAuthentication",
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": (
@@ -144,6 +170,11 @@ SIMPLE_JWT = {
 CORS_ALLOWED_ORIGINS = os.environ.get(
     "CORS_ALLOWED_ORIGINS", "http://localhost:3000"
 ).split(",")
+
+# Clerk
+CLERK_ISSUER = os.environ.get("CLERK_ISSUER", "")
+CLERK_PUBLISHABLE_KEY = os.environ.get("CLERK_PUBLISHABLE_KEY", "")
+CLERK_ALLOWED_ORIGINS = CORS_ALLOWED_ORIGINS
 
 # Celery
 CELERY_BROKER_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")

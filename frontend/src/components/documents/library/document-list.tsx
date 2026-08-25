@@ -18,9 +18,9 @@ interface DocumentRowProps {
   doc: DocumentListItem;
   selected: boolean;
   selectionActive: boolean;
-  onToggleSelect: (id: number) => void;
+  onToggleSelect: (id: string) => void;
   onOpen: (doc: DocumentListItem) => void;
-  onDelete: (id: number) => void;
+  onDelete: (id: string) => void;
   onAction: (label: string) => void;
 }
 

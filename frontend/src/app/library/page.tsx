@@ -74,9 +74,9 @@ export default function LibraryPage() {
   const [view, setView] = useState<ViewMode>("grid");
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [detailDoc, setDetailDoc] = useState<DocumentListItem | null>(null);
-  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   if (authLoading) {
     return (
@@ -102,7 +102,7 @@ export default function LibraryPage() {
 
   const handleFiles = (files: FileList) => processFiles(files, upload.mutateAsync);
 
-  const toggleSelect = (id: number) => {
+  const toggleSelect = (id: string) => {
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);

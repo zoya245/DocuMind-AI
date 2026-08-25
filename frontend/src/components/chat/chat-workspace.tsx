@@ -10,8 +10,8 @@ function NoConversationState() {
   return (
     <div className="flex-1 flex items-center justify-center">
       <div className="flex flex-col items-center text-center animate-fade-in">
-        <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-muted mb-6">
-          <MessageSquareText className="h-8 w-8 text-muted-foreground" />
+        <div className="orb orb-pulse mb-6">
+          <MessageSquareText className="h-8 w-8" />
         </div>
         <h2 className="text-lg font-medium mb-1">No conversation selected</h2>
         <p className="text-sm text-muted-foreground max-w-sm">
@@ -22,7 +22,7 @@ function NoConversationState() {
   );
 }
 
-export function ChatWorkspace({ conversationId }: { conversationId?: number }) {
+export function ChatWorkspace({ conversationId }: { conversationId?: string }) {
   const { isAuthenticated, isLoading } = useRequireAuth();
 
   if (isLoading) {

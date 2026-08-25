@@ -41,7 +41,7 @@ function useInView<T extends HTMLElement>(rootMargin = "200px") {
 }
 
 interface DocumentThumbProps {
-  documentId: number;
+  documentId: string;
   fileType: string;
   /** Capability flag — the PNG itself is fetched from /documents/:id/thumbnail/ */
   hasThumbnail: boolean;
@@ -56,7 +56,7 @@ interface DocumentThumbProps {
  * fetch() once the card scrolls into view (thumbnails are small pre-shrunk
  * PNGs). The object URL is revoked on unmount.
  */
-function useThumbnailBlob(documentId: number | null, enabled: boolean) {
+function useThumbnailBlob(documentId: string | null, enabled: boolean) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -65,11 +65,13 @@ function useThumbnailBlob(documentId: number | null, enabled: boolean) {
 
     let cancelled = false;
     let created: string | null = null;
-    const token = getAccessToken();
 
-    fetch(`${API_BASE}/documents/${documentId}/thumbnail/`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    })
+    getAccessToken()
+      .then((token) =>
+        fetch(`${API_BASE}/documents/${documentId}/thumbnail/`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        })
+      )
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.blob();

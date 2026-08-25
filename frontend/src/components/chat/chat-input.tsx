@@ -38,9 +38,9 @@ export function ChatInput({ onSend, onStop, isStreaming, disabled }: ChatInputPr
   };
 
   return (
-    <div className="border-t border-border bg-background px-6 py-4">
+    <div className="px-6 pt-2 pb-4">
       <div className="max-w-3xl mx-auto">
-        <div className="flex gap-2.5 items-end bg-card rounded-xl border border-border p-2 transition-all duration-200 focus-within:border-brand focus-within:shadow-[0_2px_10px_rgba(0,0,0,0.05)] dark:focus-within:shadow-[0_2px_10px_rgba(0,0,0,0.3)]">
+        <div className="input-frame flex gap-2.5 items-end p-2">
           <Textarea
             ref={textareaRef}
             value={value}
@@ -55,7 +55,7 @@ export function ChatInput({ onSend, onStop, isStreaming, disabled }: ChatInputPr
             <Button
               size="icon"
               onClick={onStop}
-              className="h-9 w-9 shrink-0 rounded-lg bg-destructive hover:bg-destructive/90 text-destructive-foreground transition-colors"
+              className="h-9 w-9 shrink-0 rounded-full bg-destructive hover:bg-destructive/90 text-destructive-foreground transition-colors"
               title="Stop generating"
             >
               <Square className="h-3.5 w-3.5 fill-current" />
@@ -65,7 +65,8 @@ export function ChatInput({ onSend, onStop, isStreaming, disabled }: ChatInputPr
               size="icon"
               onClick={handleSubmit}
               disabled={disabled || !value.trim()}
-              className="h-9 w-9 shrink-0 rounded-lg bg-primary-strong hover:bg-primary-strong/90 text-primary-foreground disabled:bg-muted disabled:text-muted-foreground/50 transition-colors"
+              className="accent-grad-bg motion-pop h-9 w-9 shrink-0 rounded-full text-white shadow-[0_4px_14px_-4px_rgba(168,85,247,0.55)] disabled:bg-none disabled:bg-muted disabled:text-muted-foreground/50 disabled:shadow-none transition-colors"
+              title="Send question"
             >
               <ArrowUp className="h-4 w-4" />
             </Button>

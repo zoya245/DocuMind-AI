@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { LoginForm } from "@/components/auth/login-form";
+import { SignIn } from "@clerk/nextjs";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useRouter } from "next/navigation";
 import { BookOpen } from "lucide-react";
@@ -30,7 +30,7 @@ export default function LoginPage() {
     <div className="flex items-center justify-center min-h-screen bg-muted/30">
       <div className="w-full max-w-sm space-y-8 animate-fade-in">
         <div className="flex flex-col items-center gap-3">
-          <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-primary text-primary-foreground shadow-md shadow-primary/20">
+          <div className="accent-grad-bg flex items-center justify-center w-14 h-14 rounded-2xl text-white shadow-md shadow-primary/20">
             <BookOpen className="h-7 w-7" />
           </div>
           <div className="text-center">
@@ -40,9 +40,7 @@ export default function LoginPage() {
             </p>
           </div>
         </div>
-        <div className="bg-card border border-border rounded-xl shadow-lg shadow-black/5 p-6">
-          <LoginForm />
-        </div>
+        <SignIn signUpUrl="/sign-up" forceRedirectUrl="/" />
       </div>
     </div>
   );

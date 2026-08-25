@@ -159,7 +159,8 @@ class DocumentListCreateView(generics.ListCreateAPIView):
             file_type=file_ext,
             title=file.name,
         )
-        ingest_document_task.delay(doc.id)
+        # str(): Celery's JSON task serializer cannot encode uuid.UUID.
+        ingest_document_task.delay(str(doc.id))
 
 
 class DocumentDetailView(generics.RetrieveDestroyAPIView):
@@ -340,8 +341,9 @@ class QueryView(APIView):
                 return [
                     {
                         "document": r.chunk.document.title,
-                        "document_id": r.chunk.document_id,
-                        "chunk_id": r.chunk.pk,
+                        # str(): JSON-safe canonical form of UUID PKs.
+                        "document_id": str(r.chunk.document_id),
+                        "chunk_id": str(r.chunk.pk),
                         "position": r.chunk.position,
                         "excerpt": r.chunk.text[:200],
                         "score": round(r.score, 4),

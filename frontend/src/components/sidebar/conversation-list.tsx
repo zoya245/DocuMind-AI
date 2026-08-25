@@ -29,11 +29,11 @@ export function Sidebar() {
   const { user, logout } = useAuth();
   const router = useRouter();
   const params = useParams();
-  const activeId = params.conversationId ? Number(params.conversationId) : null;
+  const activeId = params.conversationId ?? null;
   const { data } = useConversations();
   const createConv = useCreateConversation();
   const deleteConv = useDeleteConversation();
-  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const conversations = data || [];
 
@@ -63,7 +63,7 @@ export function Sidebar() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/60"
+            className="motion-pop h-8 w-8 rounded-full border border-sidebar-border bg-surface-2 text-muted-foreground hover:text-foreground hover:bg-sidebar-accent"
             onClick={handleNew}
             disabled={createConv.isPending}
             title="New conversation"
@@ -97,18 +97,13 @@ export function Sidebar() {
               <div
                 key={conv.id}
                 className={cn(
-                  "group relative flex items-center gap-2.5 mx-1 px-3 py-2 rounded-lg cursor-pointer text-sm transition-all duration-150",
+                  "group relative flex items-center gap-2.5 mx-1 px-3 py-2 rounded-xl cursor-pointer text-sm transition-all duration-150",
                   isActive
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                    ? "accent-bar bg-sidebar-accent text-sidebar-accent-foreground font-medium"
                     : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
                 )}
                 onClick={() => router.push(`/chat/${conv.id}`)}
               >
-                {/* Active indicator — left bar */}
-                {isActive && (
-                  <div className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-primary" />
-                )}
-
                 <MessageSquare className={cn(
                   "h-4 w-4 shrink-0 transition-colors",
                   isActive ? "text-primary" : "text-muted-foreground/60"
@@ -146,7 +141,7 @@ export function Sidebar() {
       {/* User footer */}
       <div className="border-t border-sidebar-border p-3">
         <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-sidebar-accent/40 transition-colors">
-          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary text-xs font-bold uppercase">
+          <div className="accent-grad-bg flex items-center justify-center w-8 h-8 rounded-full text-white text-xs font-bold uppercase shadow-[0_4px_12px_-4px_rgba(168,85,247,0.5)]">
             {user?.username?.[0] || "?"}
           </div>
           <div className="flex-1 min-w-0">

@@ -1,16 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import dynamic from "next/dynamic";
 import { cn } from "@/lib/utils";
 import type { Source } from "@/types/api";
 import { SourcesBlock } from "./sources-block";
-import { CitationViewer, type CitationRef } from "./citation-viewer";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import rehypeHighlight from "rehype-highlight";
+import type { CitationRef } from "./citation-viewer";
 import { Copy, Check, RotateCcw, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+
+// Loaded on demand: markdown + highlight.js only ship once an assistant
+// message renders; the citation drawer only when a source pill is clicked.
+const MarkdownContent = dynamic(() => import("@/components/markdown"), {
+  ssr: false,
+});
+const CitationViewer = dynamic(
+  () => import("./citation-viewer").then((m) => m.CitationViewer),
+  { ssr: false }
+);
 
 interface MessageBubbleProps {
   role: "user" | "assistant";
@@ -21,10 +28,9 @@ interface MessageBubbleProps {
 }
 
 /**
- * Rewrite "[Source N]" markers into internal anchors so react-markdown keeps
- * surrounding formatting intact; the custom `a` override renders them as
- * clickable chips. A partially-streamed marker ("[Source") simply stays
- * literal until its closing bracket arrives.
+ * Rewrite "[Source N]" markers into internal anchors so the lazy markdown
+ * renderer keeps surrounding formatting intact; a partially-streamed marker
+ * ("[Source") simply stays literal until its closing bracket arrives.
  */
 function linkifyCitations(content: string): string {
   return content.replace(/\[Source (\d+)\]/g, "[Source $1](#cite-$1)");
@@ -92,30 +98,11 @@ export function MessageBubble({
           <div className="text-[15px] whitespace-pre-wrap break-words leading-relaxed">{content}</div>
         ) : (
           <div className="prose prose-sm dark:prose-invert max-w-none break-words text-[15px] leading-[1.7] prose-p:my-1.5 prose-pre:my-2 prose-ul:my-1.5 prose-ol:my-1.5 prose-li:my-0.5 prose-headings:my-2.5 prose-headings:font-medium prose-a:text-primary hover:prose-a:underline prose-code:before:content-none prose-code:after:content-none">
-            <Markdown
-              remarkPlugins={[remarkGfm]}
-              rehypePlugins={[rehypeHighlight]}
-              components={{
-                a: ({ href, children }) => {
-                  const match = /^#cite-(\d+)$/.exec(href ?? "");
-                  if (!match) {
-                    return <Link href={href ?? "#"}>{children}</Link>;
-                  }
-                  const n = Number(match[1]);
-                  return (
-                    <button
-                      onClick={() => openCitation(n)}
-                      title={sources[n - 1]?.document ?? `Source ${n}`}
-                      className="inline-flex items-center gap-0.5 mx-0.5 -translate-y-0.5 rounded-md border border-source-pill-border bg-source-pill-bg px-1.5 py-px align-middle text-[11px] font-semibold text-source-pill-text transition-colors hover:bg-primary/20 cursor-pointer"
-                    >
-                      {n}
-                    </button>
-                  );
-                },
-              }}
-            >
-              {isUser ? content : linkifyCitations(content)}
-            </Markdown>
+            <MarkdownContent
+              content={isUser ? content : linkifyCitations(content)}
+              sources={sources}
+              onCiteClick={openCitation}
+            />
           </div>
         )}
 

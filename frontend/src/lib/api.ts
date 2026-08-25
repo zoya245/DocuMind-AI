@@ -1,4 +1,4 @@
-import { getAccessToken, refreshAccessToken, clearTokens } from "./auth";
+import { getAccessToken } from "./auth";
 import type { PaginatedResponse } from "@/types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
@@ -33,7 +33,7 @@ async function doFetch(
   } = {}
 ): Promise<Response> {
   const headers: Record<string, string> = { ...options.headers };
-  const token = getAccessToken();
+  const token = await getAccessToken();
 
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
@@ -49,21 +49,7 @@ async function doFetch(
   }
 
   const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
-  let res = await fetch(`${base}${path}`, init);
-
-  if (res.status === 401 && token) {
-    try {
-      await refreshAccessToken();
-      headers["Authorization"] = `Bearer ${getAccessToken()}`;
-      res = await fetch(`${base}${path}`, { ...init, headers });
-    } catch {
-      clearTokens();
-      window.location.href = "/login";
-      throw new ApiError(401, "Session expired");
-    }
-  }
-
-  return res;
+  return fetch(`${base}${path}`, init);
 }
 
 export async function apiFetch<T = unknown>(
@@ -142,8 +128,8 @@ export async function apiUpload<T = unknown>(
 }
 
 /**
- * Thrown when a 401 survives a token-refresh retry: the session is truly
- * gone and the user must sign in again.
+ * Thrown when the request goes out without a valid session: the user must
+ * sign in again.
  */
 export class SessionExpiredError extends Error {
   constructor() {
@@ -163,39 +149,20 @@ export async function apiStream(
 ): Promise<void> {
   const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
-  const attempt = async (): Promise<Response> => {
-    const token = getAccessToken();
-    if (!token) throw new SessionExpiredError();
-    return fetch(`${base}${path}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ question }),
-      signal,
-    });
-  };
+  const token = await getAccessToken();
+  if (!token) throw new SessionExpiredError();
 
-  // Same contract as doFetch: on a 401 (expired access token), refresh once
-  // and retry instead of silently dropping the question mid-chat.
-  let res = await attempt().catch((err) => {
-    if (!getAccessToken()) throw new SessionExpiredError();
-    throw err;
+  const res = await fetch(`${base}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ question }),
+    signal,
   });
-  if (res.status === 401) {
-    try {
-      await refreshAccessToken();
-    } catch {
-      clearTokens();
-      throw new SessionExpiredError();
-    }
-    res = await attempt();
-    if (res.status === 401) {
-      clearTokens();
-      throw new SessionExpiredError();
-    }
-  }
+
+  if (res.status === 401) throw new SessionExpiredError();
 
   if (!res.ok) {
     onError(`HTTP ${res.status}`);

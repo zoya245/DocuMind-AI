@@ -1,3 +1,5 @@
+import { ClerkProvider } from "@clerk/nextjs";
+import { shadcn } from "@clerk/ui/themes";
 import type { Metadata } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
 import { Toaster } from "sonner";
@@ -33,10 +35,12 @@ export default function RootLayout({
       className={`${inter.variable} ${geistMono.variable} h-full`}
     >
       <body className="min-h-full antialiased bg-background text-foreground">
-        <Providers>
+        <ClerkProvider appearance={{ theme: shadcn }}>
+          <Providers>
           {children}
           <Toaster position="top-right" />
-        </Providers>
+          </Providers>
+        </ClerkProvider>
       </body>
     </html>
   );

@@ -6,5 +6,5 @@ export default async function ConversationPage({
   params: Promise<{ conversationId: string }>;
 }) {
   const { conversationId } = await params;
-  return <ChatWorkspace conversationId={Number(conversationId)} />;
+  return <ChatWorkspace conversationId={conversationId} />;
 }

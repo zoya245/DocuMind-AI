@@ -15,7 +15,7 @@ interface StreamingMessage {
   isInterrupted?: boolean;
 }
 
-export function useQueryStream(conversationId: number) {
+export function useQueryStream(conversationId: string) {
   const [streaming, setStreaming] = useState<StreamingMessage | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const queryClient = useQueryClient();

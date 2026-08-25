@@ -4,8 +4,8 @@ A production-style, fully local **Retrieval-Augmented Generation (RAG)** applica
 
 | | |
 |---|---|
-| **Backend** | Django 5 + DRF + JWT + PostgreSQL/pgvector + Redis/Celery |
-| **Frontend** | Next.js 15 (App Router) + React 19 + Tailwind v4 + shadcn/ui |
+| **Backend** | Django 5 + DRF + Clerk JWT verification + PostgreSQL/pgvector + Redis/Celery |
+| **Frontend** | Next.js 15 (App Router) + React 19 + Tailwind v4 + shadcn/ui + Clerk auth |
 | **AI Stack** | SentenceTransformers embeddings + hybrid retrieval (vector + BM25) + cross-encoder reranking + Ollama (`llama3.2:3b`) |
 | **Deployment** | Docker Compose (5 services) or manual dev servers |
 
@@ -22,7 +22,7 @@ A production-style, fully local **Retrieval-Augmented Generation (RAG)** applica
    - 4.3 [Database Models](#43-database-models)
    - 4.4 [Database Migrations & Indexes](#44-database-migrations--indexes)
    - 4.5 [API Reference](#45-api-reference)
-   - 4.6 [Authentication Flow](#46-authentication-flow-jwt)
+   - 4.6 [Authentication Flow](#46-authentication-flow-clerk)
    - 4.7 [Document Ingestion Pipeline](#47-document-ingestion-pipeline)
    - 4.8 [Chunking Strategies](#48-chunking-strategies)
    - 4.9 [Embeddings](#49-embeddings)
@@ -39,6 +39,7 @@ A production-style, fully local **Retrieval-Augmented Generation (RAG)** applica
    - 5.5 [Hooks & State Management](#55-hooks--state-management)
    - 5.6 [Streaming on the Client](#56-streaming-on-the-client-use-query-streamts)
    - 5.7 [Styling & Theming](#57-styling--theming)
+   - 5.8 [Rendering & Bundle Strategy](#58-rendering--bundle-strategy)
 6. [Infrastructure & Deployment](#6-infrastructure--deployment)
 7. [Environment Variables Reference](#7-environment-variables-reference)
 8. [RAG Tunables Reference](#8-rag-tunables-reference)
@@ -53,7 +54,7 @@ A production-style, fully local **Retrieval-Augmented Generation (RAG)** applica
 
 The application is a **private, per-user document Q&A workspace**:
 
-1. **Sign in** with username/password (JWT).
+1. **Sign in** through **Clerk** (email/password or social login — session managed by Clerk).
 2. **Upload documents** (`.pdf`, `.txt`, `.md`, ≤ 20 MB) via drag-and-drop.
 3. Documents are processed **asynchronously**: text extraction → chunking → embedding → storage in PostgreSQL with the `pgvector` extension.
 4. **Ask questions** in a ChatGPT-like interface. The backend:
@@ -69,43 +70,33 @@ Everything runs locally — no external AI APIs. The embedding model, reranker, 
 
 ## 2. High-Level Architecture
 
+```mermaid
+flowchart TD
+    UI["BROWSER — Next.js 15 SPA (React 19)<br/>Sidebar · Chat (SSE stream) · Library"]
+
+    subgraph DJANGO["DJANGO BACKEND (:8000)"]
+        VIEWS["DRF Views<br/>Auth (Clerk JWKS) · Documents CRUD<br/>Conversations CRUD · QueryView (SSE)"]
+        SVC["Services layer<br/>ingestion.py · chunking.py<br/>retrieval.py · generation.py"]
+        VIEWS --> SVC
+    end
+
+    WORKER["CELERY WORKER (thread pool)<br/>ingest_document_task:<br/>extract → chunk → embed → insert"]
+    REDIS[("REDIS 7 (:6379)<br/>broker + results")]
+    PG[("POSTGRESQL 16 + pgvector (:5432)<br/>rag_document · rag_chunk<br/>(vector(1024) + HNSW idx + tsvector GIN idx)<br/>rag_conversation · rag_message")]
+
+    UI -- "REST (JSON, Bearer)" --> VIEWS
+    UI -- "POST /query (SSE stream)" --> VIEWS
+    UI -- "GET /media" --> DJANGO
+    VIEWS -- ".delay()" --> REDIS
+    REDIS --> WORKER
+    WORKER --> PG
+    SVC -- "prompt stream" --> OLLAMA["OLLAMA llama3.2:3b (:11434)<br/>streaming answer generation"]
 ```
-┌──────────────────────────────────────────────────────────────────────────┐
-│                              BROWSER                                     │
-│  Next.js 15 SPA (React 19)                                               │
-│  ├── Sidebar (conversations)   ├── Chat (SSE stream)   └── Docs panel    │
-└───────┬──────────────────────────┬───────────────────────────┬───────────┘
-        │ REST (JSON, JWT)         │ POST /query (SSE stream)  │ GET media
-        ▼                          ▼                           ▼
-┌──────────────────────────────────────────────────────────────────────────┐
-│                     DJANGO BACKEND  (:8000)                              │
-│                                                                          │
-│  DRF Views ──► Services layer                                            │
-│  ├── Auth (SimpleJWT)          ├── ingestion.py  (extract/embed/store)   │
-│  ├── Documents CRUD            ├── chunking.py   (recursive / LLM)       │
-│  ├── Conversations CRUD        ├── retrieval.py  (hybrid engine)         │
-│  └── QueryView (SSE)  ───────► └── generation.py (Ollama streaming)      │
-│            │                                                             │
-│            │ .delay()                                                    │
-└────────────┼─────────────────────────────────────────────────────────────┘
-             ▼
-┌─────────────────────┐     ┌──────────────────────────────────────────┐
-│  REDIS 7 (:6379)    │◄────│  CELERY WORKER (thread pool)             │
-│  broker + results   │     │  ingest_document_task                    │
-└─────────────────────┘     │  extract → chunk → embed → insert        │
-                            └───────────────┬──────────────────────────┘
-                                            ▼
-┌──────────────────────────────────────────────────────────────────────────┐
-│  POSTGRESQL 16 + pgvector  (:5432)                                       │
-│  rag_document · rag_chunk (vector(1024) + HNSW idx + tsvector GIN idx)   │
-│  rag_conversation · rag_message                                          │
-└──────────────────────────────────────────────────────────────────────────┘
 
 Local ML models (loaded once, cached in-process):
-  • intfloat/multilingual-e5-large      → embeddings (1024-dim)
-  • cross-encoder/ms-marco-MiniLM-L-6-v2→ reranking
-  • Ollama llama3.2:3b (:11434)         → answer generation (streaming)
-```
+- `intfloat/multilingual-e5-large` → embeddings (1024-dim)
+- `cross-encoder/ms-marco-MiniLM-L-6-v2` → reranking
+- Ollama `llama3.2:3b` (:11434) → answer generation (streaming)
 
 ---
 
@@ -135,7 +126,8 @@ RAG_demo/
 │   │   ├── permissions.py       # IsOwner
 │   │   ├── admin.py
 │   │   ├── tasks.py             # Celery ingestion task
-│   │   ├── migrations/          # 0001–0004 (incl. HNSW + tsvector indexes)
+│   │   ├── authentication.py    # Clerk JWT authentication (JWKS verify + user provisioning)
+│   │   ├── migrations/          # 0001–0008 (UUID-native schema, HNSW + tsvector indexes)
 │   │   └── services/
 │   │       ├── config.py        # centralized RAG tunables
 │   │       ├── chunking.py      # recursive + LLM chunkers
@@ -147,10 +139,12 @@ RAG_demo/
 ├── frontend/                    # Next.js 15 client
 │   ├── package.json / next.config.ts / tsconfig.json
 │   └── src/
-│       ├── app/                 # routes: /, /login, /[conversationId], /documents/[id]
-│       ├── components/          # workspace shell, chat, documents, sidebar, ui/
+│       ├── app/                 # routes: /, /login, /sign-in, /sign-up, /chat,
+│       │                        #   /chat/[conversationId], /library, /documents/[id]
+│       ├── components/          # app shell, nav rail, chat, documents/library,
+│       │                        #   sidebar, markdown renderer, ui/ primitives
 │       ├── hooks/               # use-conversations, use-documents, use-query-stream
-│       ├── lib/                 # api.ts, auth.ts, utils.ts
+│       ├── lib/                 # api.ts, auth.ts (Clerk token bridge), utils.ts
 │       └── types/api.ts         # shared TypeScript interfaces
 │
 ├── benchmark_ingestion.py       # offline benchmark of extract/chunk/embed
@@ -188,9 +182,11 @@ Two packages:
 
 **Celery/Redis:** broker *and* result backend both point at `REDIS_URL` (default `redis://localhost:6379/0`); JSON-only serialization; UTC timezone; **thread pool** worker (`CELERY_WORKER_POOL = "threads"`).
 
-**DRF:** `JWTAuthentication` default, `IsAuthenticated` default permission, page pagination (`PAGE_SIZE=20`), drf-spectacular schema.
+**DRF:** `ClerkAuthentication` primary + `JWTAuthentication` fallback, `IsAuthenticated` default permission, page pagination (`PAGE_SIZE=20`), drf-spectacular schema.
 
-**SimpleJWT:** access token **15 min**, refresh **7 days**, refresh rotation enabled, no blacklist.
+**Clerk:** `CLERK_ISSUER` (or `CLERK_PUBLISHABLE_KEY`, from which the issuer domain is derived — in dev the key is also auto-read from `frontend/.env.local`), `CLERK_ALLOWED_ORIGINS` (defaults to `CORS_ALLOWED_ORIGINS`) checked against token `azp`. See `rag/authentication.py` and §4.6.
+
+**SimpleJWT:** kept as a fallback authenticator for admin tooling / legacy scripts — access **15 min**, refresh **7 days**, rotation enabled. The `/api/auth/*` endpoints still exist but are unused by the frontend.
 
 **CORS:** `CORS_ALLOWED_ORIGINS` from env (default `http://localhost:3000`).
 
@@ -200,7 +196,7 @@ All RAG-specific values are read in `rag/services/config.py` through `getattr(se
 
 ### 4.3 Database Models
 
-Four models (`rag/models.py`):
+Four models (`rag/models.py`). Every model uses a **UUID primary key** (`UUIDField, default=uuid.uuid4`); all FKs are UUIDs too — ids are safe to expose and stable across environments.
 
 #### `Document`
 | Field | Type | Notes |
@@ -234,7 +230,7 @@ Four models (`rag/models.py`):
 
 | Migration | Purpose |
 |---|---|
-| `0001_initial` | All four tables (generated on Django 5.2.17). |
+| `0001_initial` | All four tables — **rewritten to create UUID keys natively** (`UUIDField` pks/fks; Postgres cannot `ALTER integer → uuid`). Generated on Django 5.2.17. |
 | `0002_add_embedding_hnsw_index` | Raw SQL: **HNSW index** on `embedding` with cosine ops (`rag_chunk_embedding_hnsw`) → fast approximate nearest-neighbor search. |
 | `0003_add_text_search_tsvector` | Raw SQL: generated `text_search tsvector` column + **GIN index** (`rag_chunk_text_search_gin`) enabling BM25-style full-text ranking. Initially English config. |
 | `0004_fix_bm25_french_language` | Drops & recreates the tsvector with `'french'` config (Postgres can't ALTER generated columns) since the corpus is largely French. |
@@ -243,12 +239,12 @@ Four models (`rag/models.py`):
 
 Root URLconf mounts: `admin/`, `api/` (app routes), `api/schema/`, `api/docs/` (Swagger UI), `api/redoc/` (ReDoc), and `media/` in DEBUG.
 
-All endpoints below are prefixed with `/api/`. Everything except `auth/*` requires a Bearer JWT and is filtered to objects owned by the requesting user.
+All endpoints below are prefixed with `/api/`. Everything except `auth/*` requires a Bearer token (a **Clerk session JWT**) and is filtered to objects owned by the requesting user.
 
 | Method | Endpoint | View | Description |
 |---|---|---|---|
-| POST | `/api/auth/login/` | `LoginView` | `{username, password}` → `{access, refresh, user:{id, username}}` |
-| POST | `/api/auth/refresh/` | `TokenRefreshView` | `{refresh}` → new `{access}` |
+| POST | `/api/auth/login/` | `LoginView` | *Legacy* `{username, password}` → `{access, refresh}` (unused by the frontend) |
+| POST | `/api/auth/refresh/` | `TokenRefreshView` | *Legacy* `{refresh}` → new `{access}` (unused by the frontend) |
 | GET | `/api/documents/` | `DocumentListCreateView` | Paginated list of own documents |
 | POST | `/api/documents/` | ↑ (multipart) | Upload file → validates type/size → creates `Document(pending)` → dispatches Celery ingestion |
 | GET | `/api/documents/{id}/` | `DocumentDetailView` | Own document detail |
@@ -264,35 +260,39 @@ All endpoints below are prefixed with `/api/`. Everything except `auth/*` requir
 2. Persists the user `Message`.
 3. Streams the answer (see §4.12), then persists the assistant `Message` including its `sources` JSON.
 
-### 4.6 Authentication Flow (JWT)
+### 4.6 Authentication Flow (Clerk)
 
-1. Client POSTs credentials to `/api/auth/login/` → receives short-lived **access** (15 min) + long-lived **refresh** (7 d).
-2. Every subsequent request carries `Authorization: Bearer <access>`.
-3. On expiry, the client transparently POSTs the refresh token to `/api/auth/refresh/` (rotation enabled → new refresh issued too).
+Identity is fully delegated to **Clerk** (clerk.com); Django never sees passwords.
+
+1. The browser authenticates with Clerk via hosted components (`<SignIn />` at `/login` / `/sign-in`, `<SignUp />` at `/sign-up`). Clerk's `middleware.ts` (`clerkMiddleware`) protects app routes and manages the session.
+2. Every API call attaches the short-lived **Clerk session JWT**: `Authorization: Bearer <token>` (`getToken()` → token bridge in `lib/auth.ts`).
+3. `rag/authentication.py` (`ClerkAuthentication`):
+   - fetches and caches Clerk's **JWKS** from `{issuer}/.well-known/jwks.json`,
+   - verifies the RS256 signature + expiry + issuer,
+   - rejects tokens whose `azp` (authorized party) is not in `CLERK_ALLOWED_ORIGINS`,
+   - maps the stable Clerk user id (the `sub` claim, e.g. `user_2abc…`) onto a local Django `User` via `get_or_create(username=sub)` — first call auto-provisions the row; all existing per-user ownership logic works unchanged.
 4. Object-level ownership is enforced by the custom **`IsOwner`** permission class (`rag/permissions.py`): allows only if `obj.owner == request.user` (or `obj.conversation.owner == request.user` for messages).
+
+Configuration: set `CLERK_ISSUER` (e.g. `https://your-app.clerk.accounts.dev`) or `CLERK_PUBLISHABLE_KEY` in root `.env`. If neither is set, settings falls back to reading the *public* publishable key from `frontend/.env.local` (dev convenience — the secret key is never touched).
 
 ### 4.7 Document Ingestion Pipeline
 
 Triggered by upload; executed asynchronously by Celery.
 
-```
-Upload (multipart) ──► Document(status=pending) ──► ingest_document_task.delay(id)
-                                                            │ (worker)
-                                                            ▼
-                                              status=processing (row-locked)
-                                                            │
-   ┌────────────────────────────────────────────────────────┤
-   ▼                    ▼                     ▼              ▼
-[EXTRACT]           [CHUNK]               [EMBED]        [INSERT]
-PyMuPDF page-       recursive splitter    SentenceTrans- bulk_create
-by-page get_text    500 chars / 50        former e5      batches of 500
-(pdf) or UTF-8      overlap / min 200     large, batch   into pgvector
-read (txt/md)                             size 32
-   └────────────────────────────────────────────────────────┘
-                                                            ▼
-                                        chunk_count saved, status=ready
-                                        (on exception: status=error + message,
-                                         task retried w/ exponential backoff)
+```mermaid
+flowchart TD
+    U["Upload (multipart)"] --> D["Document(status=pending)"]
+    D --> T["ingest_document_task.delay(id)"]
+    T --> P["worker: status=processing (row-locked)"]
+    P --> E["[EXTRACT]<br/>PyMuPDF page-by-page (pdf)<br/>UTF-8 read (txt/md)"]
+    P --> C["[CHUNK]<br/>recursive splitter<br/>500 chars / 50 overlap / min 200"]
+    P --> M["[EMBED]<br/>SentenceTransformer e5-large<br/>batch size 32"]
+    P --> I["[INSERT]<br/>bulk_create batches of 500<br/>into pgvector"]
+    E --> R
+    C --> R
+    M --> R
+    I --> R["chunk_count saved → status=ready"]
+    P -. "on exception" .-> X["status=error + message<br/>task retried w/ exponential backoff"]
 ```
 
 Key functions (`rag/services/ingestion.py`):
@@ -330,41 +330,17 @@ Paragraphs are grouped into ~2000-char batches and sent to Ollama with a prompt 
 
 Entry point: `retrieve_relevant_chunks(question, user_id, top_k)` in `rag/services/retrieval.py`. Pipeline:
 
-```
-question
-   │
-   ├─ 1. Broad-vs-narrow detection (_is_broad_query)
-   │      bilingual keyword list (~30 terms: résumé, synthèse, summary,
-   │      overview, tous…) → broad queries get bigger candidate pools
-   │      (16/16 candidates, final_k=10) vs narrow (12/12, final_k=4)
-   │
-   ├─ 2. Query expansion (ENABLE_QUERY_EXPANSION, default OFF)
-   │      Ollama paraphrases ×3, embeddings averaged; LRU cache (128)
-   │
-   ├─ 3. Embed query (multilingual-e5-large)
-   │
-   ├─ 4. Vector search ── pgvector CosineDistance, HNSW-accelerated,
-   │      filtered by owner + status='ready'; score = 1 − distance
-   │      (VECTOR_TOP_K = 12)
-   ├─ 4'. BM25 search ── raw SQL: ts_rank(text_search,
-   │      websearch_to_tsquery('french', q)); websearch syntax chosen
-   │      because it's safe on untrusted input (no escaping needed,
-   │      supports phrases/OR/-exclusion)  (BM25_TOP_K = 12)
-   │      ► in hybrid mode both run concurrently (ThreadPoolExecutor, 2 workers)
-   │
-   ├─ 5. Reciprocal Rank Fusion: score += 1/(RRF_K=60 + rank) per list;
-   │      keep top final_k
-   │
-   ├─ 6. Cross-encoder rerank (ENABLE_RERANKING, ON):
-   │      cross-encoder/ms-marco-MiniLM-L-6-v2 scores (question, chunk)
-   │      pairs; keep top 8 (10 for broad queries)
-   │
-   └─ 7. Threshold filter — stage-dependent semantics:
-          reranked → RERANK_THRESHOLD (logits)
-          hybrid unranked → RRF_THRESHOLD (fused score)
-          pure vector → SIMILARITY_THRESHOLD (cosine ≥ 0.3)
-          pure bm25 → rank cutoff only
-          (both active thresholds currently 0.0 = filtering disabled)
+```mermaid
+flowchart TD
+    Q["question"] --> S1["1. Broad-vs-narrow detection (_is_broad_query)<br/>bilingual keyword list (~30 terms)<br/>broad → bigger pools (16/16, final_k=10)<br/>narrow → (12/12, final_k=4)"]
+    S1 --> S2["2. Query expansion (default OFF)<br/>Ollama paraphrases ×3, embeddings averaged<br/>LRU cache (128)"]
+    S2 --> S3["3. Embed query (multilingual-e5-large)"]
+    S3 --> VEC["4a. Vector search<br/>pgvector CosineDistance, HNSW-accelerated<br/>owner + status='ready' filter, score = 1 − distance<br/>(VECTOR_TOP_K = 12)"]
+    S3 --> BM25["4b. BM25 search<br/>ts_rank(text_search, websearch_to_tsquery('french', q))<br/>websearch syntax: safe on untrusted input<br/>(BM25_TOP_K = 12)"]
+    VEC -- "hybrid mode:<br/>concurrent (ThreadPoolExecutor)" --> RRF
+    BM25 --> RRF["5. Reciprocal Rank Fusion<br/>score += 1/(RRF_K=60 + rank) per list<br/>keep top final_k"]
+    RRF --> CE["6. Cross-encoder rerank (ON)<br/>ms-marco-MiniLM-L-6-v2 scores (question, chunk) pairs<br/>keep top 8 (10 for broad queries)"]
+    CE --> TH["7. Threshold filter — stage-dependent:<br/>reranked → RERANK_THRESHOLD · hybrid unranked → RRF_THRESHOLD<br/>pure vector → SIMILARITY_THRESHOLD (cosine ≥ 0.3) · pure bm25 → rank cutoff<br/>(active thresholds currently 0.0 = filtering disabled)"]
 ```
 
 Ownership isolation is enforced inside **both** searches (`owner_id` filter) — a user can never retrieve chunks from another user's documents.
@@ -426,11 +402,12 @@ Single real task — `ingest_document_task(document_id)` in `rag/tasks.py`:
 
 | Concern | Choice |
 |---|---|
-| Framework | Next.js **15.3** (App Router), React **19**, TypeScript strict |
+| Framework | Next.js **15.3** (App Router), React **19**, TypeScript strict; Turbopack in dev |
+| Auth | **Clerk** (`@clerk/nextjs` + `@clerk/ui` with the shadcn theme) |
 | Server-state | **TanStack Query v5** (no Redux/Zustand anywhere) |
-| UI kit | **shadcn/ui** "new-york" style over the unified **radix-ui** package, lucide-react icons |
+| UI kit | **shadcn/ui** "new-york" style over the unified **radix-ui** package (barrel-optimized), lucide-react icons |
 | Styling | **Tailwind CSS v4** (CSS-first config, no `tailwind.config.*`), tw-animate-css |
-| Markdown | react-markdown + remark-gfm + rehype-highlight |
+| Markdown | react-markdown + remark-gfm + rehype-highlight — **lazy-loaded** (see §5.8) |
 | UX | sonner toasts, next-themes (light/dark/system), class-variance-authority + clsx + tailwind-merge |
 | Streaming | hand-rolled SSE parser over `fetch` (no `ai` SDK, no WebSocket) |
 
@@ -439,55 +416,48 @@ Single real task — `ingest_document_task(document_id)` in `rag/tasks.py`:
 | Route | File | Behavior |
 |---|---|---|
 | `/` | `src/app/page.tsx` | Home; redirects to `/login` if unauthenticated, else renders the workspace with an empty state ("No conversation selected"). |
-| `/login` | `src/app/login/page.tsx` | Branded sign-in card; redirects to `/` if already signed in. |
-| `/[conversationId]` | `src/app/[conversationId]/page.tsx` | Chat view for a conversation (unwraps async params via React 19 `use()`). |
-| `/documents/[id]` | `src/app/documents/[id]/page.tsx` | Full-screen viewer: fetches metadata + raw file with Bearer auth; renders **PDF via blob URL in `<iframe>`**, **Markdown via react-markdown**, **TXT via `<pre>`**; header with back button, file type badge, download link. |
+| `/login` | `src/app/login/page.tsx` | Branded card wrapping Clerk's `<SignIn />`; redirects to `/` when signed in. |
+| `/sign-in/[[...sign-in]]`, `/sign-up/[[...sign-up]]` | Clerk catch-all pages | Scaffolded by `clerk init`; host Clerk's full-screen flows. |
+| `/chat` | `src/app/chat/page.tsx` | Workspace shell + empty chat state. |
+| `/chat/[conversationId]` | `src/app/chat/[conversationId]/page.tsx` | Chat view for a conversation (unwraps async params via React 19 `use()`). |
+| `/library` | `src/app/library/page.tsx` | Document library: upload dropzone, grid/list of cards with lazy thumbnails, status badges, detail drawer. |
+| `/documents/[id]` | `src/app/documents/[id]/page.tsx` | Full-screen viewer: fetches metadata + raw file **in parallel** with Bearer auth; renders **PDF via blob URL in `<iframe>`**, **Markdown via lazy react-markdown**, **TXT via `<pre>`**; header with back button, file type badge, download link. |
 
-`src/middleware.ts` matches all non-static routes but currently passes everything through — auth guarding is done client-side in each page.
+`src/middleware.ts` uses `clerkMiddleware()` (`@clerk/nextjs/server`) and matches all non-static routes plus `/__clerk/:path*` (required for Clerk's handshake). Unauthenticated users hitting app pages are redirected to `/login` client-side via the auth adapter / `useRequireAuth`.
 
 ### 5.3 Component Tree
 
-```
-RootLayout (fonts: Inter, Source Serif 4, Geist Mono; Toaster)
-└── Providers (QueryClient staleTime 30s · ThemeProvider · AuthProvider)
-    └── WorkspaceLayout
-        ├── Sidebar (fixed 288px)  = conversation-list.tsx
-        │     brand header · New Chat · theme-cycle button (light→dark→system)
-        │     ScrollArea conversation list (active highlight, delete w/ confirm)
-        │     footer: avatar initial, username, logout
-        ├── {children}  ← page content (ChatView or empty state)
-        └── DocumentPanel (collapsible 320px)  = document-panel.tsx
-              drag-and-drop dropzone (pdf/txt/md ≤20MB, multi-file)
-              document rows: type icon · status dot (pending/processing pulsing/
-              ready/error) · chunk count · hover actions View/Download/Delete
-              header pulses while any document is processing
+```mermaid
+flowchart TD
+    RL["RootLayout<br/>fonts: Inter · Source Serif 4 · Geist Mono<br/>ClerkProvider (shadcn theme) · Toaster"]
+    RL --> PR["Providers<br/>QueryClient (staleTime 30s) · ThemeProvider · AuthProvider"]
+    PR --> SH["AppShell (app-shell.tsx)<br/>floating card layout, gradient orbs"]
 
-ChatView (chat-view.tsx)
-├── message list: MessageBubble[]
-│     user → right-aligned indigo pill
-│     assistant → full-width markdown (GFM + code highlighting),
-│                    hover copy-to-clipboard, SourcesBlock after completion,
-│                    animated typing dots while streaming
-├── SourcesBlock (sources-block.tsx)
-│     collapsible "N sources" pill → cards with document name,
-│     excerpt (3-line clamp), formatted relevance score
-│     (score formatting handles cosine [-1..1] → %, vs raw
-│      cross-encoder logits / RRF fused scores)
-└── ChatInput (chat-input.tsx)
-      auto-growing textarea (max 150px), Enter=send / Shift+Enter=newline,
-      circular send button, keyboard-hint footer
+    SH --> NR["NavRail (nav-rail.tsx)<br/>icon rail: chat · library · theme cycle"]
+    SH --> SB["Sidebar (conversation-list.tsx)<br/>brand header · New Chat pill · gradient avatar + logout<br/>ScrollArea conversation list (active highlight, delete w/ confirm)"]
+    SH --> PG["page content: ChatView / Library / empty state"]
+
+    PG --> CV["ChatView (chat-view.tsx)"]
+    CV --> MB["MessageBubble[]<br/>user → purple pill · assistant → markdown (lazy-loaded, GFM + code highlight)<br/>hover copy · inline [Source N] chips · typing dots while streaming"]
+    CV --> CTV["CitationViewer (lazy-loaded drawer)<br/>source pill → exact chunk, highlighted & scrolled to<br/>legacy messages fall back to stored excerpt"]
+    CV --> SRC["SourcesBlock<br/>collapsible 'N sources' pill → cards with document,<br/>excerpt (3-line clamp), relevance score"]
+    CV --> CI["ChatInput<br/>auto-growing textarea (max 150px)<br/>Enter=send / Shift+Enter=newline · circular send button"]
+
+    PG --> LP["Library page (library/page.tsx)"]
+    LP --> UD["UploadDropzone<br/>drag-and-drop pdf/txt/md ≤20MB, multi-file"]
+    LP --> DL["DocumentList → DocumentCard[]<br/>lazy raster thumbnails or text snippets<br/>StatusBadge (pending/processing/ready/error) · chunk count · detail drawer"]
 ```
 
 Plus 13 stock shadcn primitives under `src/components/ui/` (alert-dialog, avatar, badge, button, card, dialog, dropdown-menu, input, scroll-area, separator, sonner, textarea, tooltip).
 
 ### 5.4 API Client Layer (`lib/api.ts` + `lib/auth.ts`)
 
-- Base URL: `process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api"`; media base derived by stripping `/api`. The browser calls Django directly (no Next.js proxy — `next.config.ts` is empty).
-- **`doFetch()`**: attaches `Authorization: Bearer <access>`; on **401 automatically refreshes once** and retries the original request; if refresh fails → clears tokens and hard-redirects to `/login`.
-- **Token store** (`lib/auth.ts`): module-level variables mirrored to `localStorage` (`access_token`, `refresh_token`, `user`); `refreshAccessToken()` uses a **single-flight promise** so concurrent 401s trigger only one refresh call.
+- Base URL: `process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api"`. The browser calls Django directly (no Next.js proxy).
+- **Token bridge** (`lib/auth.ts`): `setTokenGetter`/`clearTokenGetter`/`getAccessToken()`. The Clerk auth adapter registers `clerk.session.getToken()` as the getter; the API layer stays Clerk-agnostic.
+- **`doFetch()`**: awaits `getAccessToken()` and attaches `Authorization: Bearer <token>` (single attempt — no refresh dance; Clerk manages session lifetime). A missing token or a 401 raises `SessionExpiredError`, which callers surface by redirecting to `/login`.
 - **`apiStream()`**: plain `fetch` POST with `{question}`, then manually reads `res.body.getReader()` with `TextDecoder`, parsing the SSE grammar line-by-line (`event:` + `data:` pairs) and dispatching `onToken` / `onDone(sources)` / `onError` callbacks. Manual reading is required because `EventSource` can't POST.
 
-Endpoints consumed: login, refresh, conversations list/create/delete, messages list, query (SSE), documents list/upload/delete/detail, and raw media fetches (viewer + downloads).
+Endpoints consumed: conversations list/create/delete, messages list, query (SSE), documents list/upload/delete/detail/chunks, and raw file/thumbnail fetches (viewer, library thumbnails, downloads).
 
 ### 5.5 Hooks & State Management
 
@@ -496,7 +466,7 @@ Three idiomatic layers, no external client-state library:
 1. **Server cache — TanStack Query v5**
    - `use-conversations.ts`: `useConversations`, `useCreateConversation`, `useDeleteConversation` (invalidate `["conversations"]`), `useMessages(id)` (`["messages", id]`).
    - `use-documents.ts`: `useDocuments` with **adaptive polling — refetch every 3 s while any document is pending/processing**, stops otherwise; `useUploadDocument` (multipart), `useDeleteDocument`.
-2. **Global session** — `AuthProvider` context (`user`, `isAuthenticated`, `isLoading`, `login`, `logout`) restoring from localStorage on mount.
+2. **Global session** — `AuthProvider` context (`user: {id, username}`, `isAuthenticated`, `isLoading`, `login`, `logout`) — a thin **adapter over Clerk** (`useUser`/`useAuth`/`useClerk`) that preserves this original hook contract, so feature components need no Clerk imports. `login()` routes to `/login`; username falls back to firstName → email local-part → `"you"` for the avatar initial.
 3. **Local UI state** — `useState`/`useRef` per component (streaming buffer, panel visibility, form fields, dialog targets).
 
 ### 5.6 Streaming on the Client (`use-query-stream.ts`)
@@ -509,10 +479,25 @@ Wraps `apiStream` into `{ streaming, query(question), stop(), reset() }`:
 
 ### 5.7 Styling & Theming
 
-- Tailwind v4 CSS-first: theme lives entirely in `src/app/globals.css` (`@import "tailwindcss"`, `@custom-variant dark`, `@theme inline` mapping).
-- Custom oklch palette ("Slate Research Workspace"): warm-gray hue-70 surfaces + indigo accent; bespoke tokens like `--source-pill-*`, `--status-{ready,processing,error}`, `--user-bubble*`, `--table-*`.
+- Tailwind v4 CSS-first: theme lives entirely in `src/app/globals.css` (`@import "tailwindcss"`, `@import "tw-animate-css"`, `@custom-variant dark`, `@theme inline` mapping).
+- Custom oklch palette (**"Nebula"** purple gradient theme): deep violet surfaces in dark mode, soft lavender light mode, gradient accents (`accent-grad-*` utilities) on brand elements, ambient orb glows behind panels; bespoke tokens like `--source-pill-*`, `--status-{ready,processing,error}`, `--user-bubble*`.
 - Typography: Inter (UI), Source Serif 4 (markdown prose), Geist Mono; thin custom scrollbars.
-- Hand-written `.prose` styles (striped tables, blockquotes, inline-code chips) and GitHub-inspired `.hljs` highlighting for light/dark; keyframes for fade-in / slide-up / pulse-dot.
+- Hand-written `.prose` styles (striped tables, blockquotes, inline-code chips) and GitHub-inspired `.hljs` highlighting for light/dark; keyframes for fade-in / slide-up / pulse-dot / slow orb drift.
+
+### 5.8 Rendering & Bundle Strategy
+
+Route bundles are kept deliberately lean — heavy dependencies load only when needed:
+
+| Technique | Detail |
+|---|---|
+| Lazy markdown stack | `react-markdown + remark-gfm + rehype-highlight` (~312 KB with highlight.js's common language set) lives in `components/markdown.tsx` and is loaded via `next/dynamic({ ssr: false })` from message bubbles and the document viewer → ships as an **async chunk**, not part of any route's First Load JS |
+| Interaction-only drawers | `CitationViewer` dynamic-imported inside `message-bubble`; document detail drawer likewise |
+| Barrel optimization | `experimental.optimizePackageImports: ["radix-ui", "lucide-react"]` rewrites namespace barrel imports to per-primitive modules |
+| Parallel data fetching | `/documents/[id]` fetches metadata + file concurrently (`Promise.all`) — one API round-trip off first paint |
+| Turbopack dev | `next dev --turbopack` for faster cold compiles |
+| Bundle analysis | `ANALYZE=true npm run build` emits treemap reports to `.next/analyze/` |
+
+Result: `/chat` first-load **305 kB → 213 kB** (−30%), `/documents/[id]` **198 kB → 155 kB** (−22%).
 
 ---
 
@@ -583,9 +568,19 @@ RERANK_THRESHOLD=0.0
 
 # Uploads
 MAX_FILE_SIZE_MB=20
+
+# Clerk (backend verification)
+CLERK_ISSUER=                 # e.g. https://your-app.clerk.accounts.dev
+CLERK_PUBLISHABLE_KEY=        # optional fallback; issuer derived from it
+                              # (dev: auto-read from frontend/.env.local if unset)
 ```
 
-Frontend `.env.local`: `NEXT_PUBLIC_API_URL` (e.g. `http://localhost:8000/api`).
+Frontend `.env.local`:
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8000/api
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_…   # written by `clerk init`
+CLERK_SECRET_KEY=sk_test_…                    # server-side only
+```
 
 ---
 
@@ -642,6 +637,7 @@ Design/spec documents also live at the root: `BACKEND_ARCHITECTURE.md`, `concept
 ### Prerequisites
 - Docker + Docker Compose, **or** Python 3.11+, Node.js, PostgreSQL 16 with pgvector, Redis 7
 - **Ollama** installed with the model pulled: `ollama pull llama3.2:3b`
+- A **Clerk** account; a dev instance with its publishable/secret keys in `frontend/.env.local` (created automatically by `clerk init`)
 
 ### Option A — Docker Compose
 
@@ -673,9 +669,10 @@ npm run dev                           # :3000
 ```
 
 Then:
-1. Create a Django superuser or user (`python manage.py createsuperuser`).
-2. Open `http://localhost:3000`, log in, upload documents, wait for `ready` status, and start asking questions.
-3. Optional API explorer: `http://localhost:8000/api/docs/` (Swagger) or `/api/redoc/`.
+1. Start the frontend and open `http://localhost:3000` — you'll be redirected to `/login`.
+2. **Sign up through Clerk** (first run). On your first API call, Django auto-provisions a local user from your Clerk id.
+3. Upload documents, wait for `ready` status, and start asking questions.
+4. Optional API explorer: `http://localhost:8000/api/docs/` (Swagger) or `/api/redoc/`.
 
 > Note: embedding/reranker models download from Hugging Face on first run (~2 GB total) and are cached afterwards.
 
@@ -685,26 +682,34 @@ Then:
 
 ### Upload → Searchable document
 
-```
-Browser dropzone ── multipart POST /api/documents/ ──► validate ext+size
-  → Document(pending) saved → ingest_document_task.delay()
-  → worker: processing → extract (PyMuPDF) → chunk (500/50) 
-  → embed (e5-large ×32) → bulk insert chunks (vectors + token counts)
-  → chunk_count set → ready
-Frontend polls GET /api/documents/ every 3 s until status leaves pending/processing
+```mermaid
+flowchart LR
+    A["Browser dropzone"] -- "multipart POST /api/documents/" --> B["validate ext + size"]
+    B --> C["Document(pending) saved"]
+    C --> D["ingest_document_task.delay()"]
+    D --> E["worker: processing"]
+    E --> F["extract (PyMuPDF)"]
+    F --> G["chunk (500/50)"]
+    G --> H["embed (e5-large ×32)"]
+    H --> I["bulk insert chunks (vectors + token counts)"]
+    I --> J["chunk_count set → ready"]
+    A -. "frontend polls GET /api/documents/<br/>every 3 s until status leaves pending/processing" .-> J
 ```
 
 ### Question → Cited answer
 
-```
-ChatInput submit → POST /api/conversations/{id}/query/ {question}
-  → user Message persisted
-  → retrieve_relevant_chunks(): broad/narrow detect → embed query
-      → [vector ∥ bm25] concurrent → RRF fuse → cross-encoder rerank → threshold
-  → zero hits? → fallback "not enough information" token
-  → else assemble_prompt([Source N] blocks) → Ollama stream
-  → SSE: token… token… → persist assistant Message(+sources JSON) → done{sources}
-  → UI: markdown bubble renders live; SourcesBlock expands citations
+```mermaid
+flowchart TD
+    A["ChatInput submit"] --> B["POST /api/conversations/{id}/query/ {question}"]
+    B --> C["user Message persisted"]
+    C --> D["retrieve_relevant_chunks():<br/>broad/narrow detect → embed query"]
+    D --> E["vector ∥ bm25 concurrent<br/>→ RRF fuse → cross-encoder rerank → threshold"]
+    E --> F{"zero hits?"}
+    F -- "yes" --> G["fallback 'not enough information' token"]
+    F -- "no" --> H["assemble_prompt([Source N] blocks)<br/>→ Ollama stream"]
+    H --> I["SSE: token… token…<br/>persist assistant Message (+sources JSON) → done {sources}"]
+    I --> J["UI: markdown bubble renders live;<br/>SourcesBlock expands citations"]
+    G --> J
 ```
 
 ---
@@ -720,6 +725,8 @@ Honest observations useful for future development:
 5. **tsvector language fixed at DB level** (`simple` via migration 0008) while `BM25_LANGUAGE` remains a runtime setting — changing the setting alone won't change the generated column. `simple` was chosen for language-agnostic matching; per-language configs require a new migration plus query-side changes together.
 6. **Thresholds effectively disabled** — `RRF_THRESHOLD` and `RERANK_THRESHOLD` are 0.0, so no low-quality chunks get filtered post-fusion/rerank.
 7. **Query expansion off by default** — adds latency (extra LLM calls); left as an opt-in experiment.
-8. **Frontend niceties missing** — no message edit/regenerate, no pagination controls (only first page `results` used), `middleware.ts` is inert, API base URL fallback duplicated across four files.
+8. **Frontend niceties missing** — no message edit/regenerate, no pagination controls (only first page `results` used), API base URL fallback duplicated across a few files.
 9. **Beat without periodic tasks** — the scheduler service runs although nothing is scheduled yet (ready for future cleanup/summary jobs).
 10. **Security defaults are dev-grade** — insecure default `SECRET_KEY`, `DEBUG=True`, media served by Django in DEBUG; harden before any real deployment.
+11. **Legacy JWT endpoints remain** — `/api/auth/login|refresh|logout` still work via the SimpleJWT fallback authenticator but are unused; remove them once no tooling depends on them.
+12. **Existing local users orphaned by Clerk switch** — rows in `auth_user` created before the Clerk migration don't match any Clerk `sub`; new accounts are provisioned on first Clerk-authenticated request.

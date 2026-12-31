@@ -720,20 +720,3 @@ flowchart TD
 ```
 
 ---
-
-## 12. Design Notes, Gaps & Known Limitations
-
-Honest observations useful for future development:
-
-1. **Hardcoded vs configured limits** — the upload view enforces its own extension set and 20 MB cap rather than reading `ALLOWED_FILE_TYPES` / `MAX_FILE_SIZE_MB` from settings.
-2. **Dev server in Docker** — the Dockerfile/compose run `manage.py runserver`; gunicorn/uvicorn are in requirements but unused. No non-root user, no collectstatic step.
-3. **Unused dependencies** — `dj-database-url`, `gunicorn`, `uvicorn` declared but not referenced.
-4. **`reindex.py` hardcodes `owner_id=1`** — fine for single-user dev, not multi-user tooling.
-5. **tsvector language fixed at DB level** (`simple` via migration 0008) and `BM25_LANGUAGE` in `rag/services/config.py` is a **hardcoded constant**, not a setting — deliberately, since generated columns can't be ALTERed and a runtime setting could silently drift from the schema. Per-language configs require a new migration recreating the column + GIN index together with the constant change.
-6. **Thresholds are calibrated, not disabled** — `RRF_THRESHOLD=0.013` / `RERANK_THRESHOLD=-2.0` sit between measured relevant/irrelevant score distributions (`scripts/calibrate_thresholds.py`); re-run calibration after major corpus changes.
-7. **Query expansion off by default** — adds latency (extra LLM calls); left as an opt-in experiment.
-8. **Frontend niceties missing** — no message edit/regenerate, no pagination controls (only first page `results` used), API base URL fallback duplicated across a few files.
-9. **Beat without periodic tasks** — the scheduler service runs although nothing is scheduled yet (ready for future cleanup/summary jobs).
-10. **Security defaults are now fail-safe** — `DEBUG` defaults to False; production startup refuses placeholder secrets, wildcard hosts, and runs without SSL/secure-cookie flags. Media is never served by Django. Remaining dev-grade aspects: local dev uses an insecure fallback secret when `DEBUG=True`, and Docker still runs `runserver`.
-11. **Legacy JWT endpoints remain** — `/api/auth/login|refresh|logout` still work via the SimpleJWT fallback authenticator but are unused; remove them once no tooling depends on them.
-12. **Existing local users orphaned by Clerk switch** — rows in `auth_user` created before the Clerk migration don't match any Clerk `sub`; new accounts are provisioned on first Clerk-authenticated request.

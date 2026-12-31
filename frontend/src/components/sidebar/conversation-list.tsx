@@ -57,7 +57,7 @@ export function Sidebar() {
           <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10 text-primary">
             <FileText className="h-4 w-4" />
           </div>
-          <span className="font-medium text-sm tracking-tight">RAG Assistant</span>
+          <span className="font-medium text-sm tracking-tight">DocuMind-AI</span>
         </div>
         <div className="flex items-center gap-0.5">
           <Button

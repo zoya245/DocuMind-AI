@@ -125,6 +125,12 @@ class DocumentListCreateView(generics.ListCreateAPIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "upload"
 
+    def get_throttles(self):
+        # Do not throttle GET polling with the upload quota.
+        if self.request.method == "POST":
+            return super().get_throttles()
+        return []
+
     def get_serializer_class(self):
         if self.request.method == "POST":
             return DocumentSerializer

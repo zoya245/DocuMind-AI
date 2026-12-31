@@ -223,7 +223,17 @@ CELERY_WORKER_POOL = "threads"
 
 # RAG Configuration
 EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "intfloat/multilingual-e5-large")
-EMBEDDING_DIMENSION = 1024
+_MODEL_DEFAULT_DIMS = {
+    "intfloat/multilingual-e5-small": 384,
+    "intfloat/multilingual-e5-base": 768,
+    "intfloat/multilingual-e5-large": 1024,
+}
+EMBEDDING_DIMENSION = int(
+    os.environ.get(
+        "EMBEDDING_DIMENSION",
+        _MODEL_DEFAULT_DIMS.get(EMBEDDING_MODEL, 1024),
+    )
+)
 CHUNK_SIZE = int(os.environ.get("CHUNK_SIZE", 500))
 CHUNK_OVERLAP = int(os.environ.get("CHUNK_OVERLAP", 50))
 USE_LLM_CHUNKING = os.environ.get("USE_LLM_CHUNKING", "False").lower() in ("true", "1", "yes")

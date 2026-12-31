@@ -26,8 +26,8 @@ export function NavRail() {
     <nav className="relative flex h-full w-16 shrink-0 flex-col items-center border-r border-border bg-sidebar py-4">
       <Link
         href="/chat"
-        title="RAG Assistant"
-        aria-label="RAG Assistant"
+        title="DocuMind-AI"
+        aria-label="DocuMind-AI"
         className="accent-grad-bg motion-pop mb-8 flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-[0_4px_14px_-4px_rgba(168,85,247,0.55)]"
       >
         <FileText className="h-5 w-5" />

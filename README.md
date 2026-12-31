@@ -1,4 +1,4 @@
-# RAG Assistant — Complete Application Documentation
+# DocuMind-AI — Complete Application Documentation
 
 A production-style, fully local **Retrieval-Augmented Generation (RAG)** application: users upload documents (PDF/TXT/MD), the system ingests them into a vector database, and then answers questions **grounded in those documents** with inline citations — entirely offline via local ML models and a local LLM.
 
@@ -166,7 +166,7 @@ RAG_demo/
 Two packages:
 
 - **`config/`** — the Django project: settings, root URLs, Celery bootstrap, WSGI/ASGI entry points.
-- **`rag/`** — the single feature app ("RAG Assistant") containing models, API views, serializers, permissions, admin, the Celery task, migrations, and the `services/` layer where all AI logic lives.
+- **`rag/`** — the single feature app ("DocuMind-AI") containing models, API views, serializers, permissions, admin, the Celery task, migrations, and the `services/` layer where all AI logic lives.
 
 `config/__init__.py` imports the Celery app so Django autodiscovers tasks; `config/celery.py` creates `Celery("config")`, reads `CELERY_*`-prefixed settings, and calls `autodiscover_tasks()`.
 

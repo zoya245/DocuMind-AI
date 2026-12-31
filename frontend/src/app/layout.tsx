@@ -19,7 +19,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RAG Assistant",
+  title: "DocuMind-AI",
   description: "Chat with your documents using AI",
 };
 

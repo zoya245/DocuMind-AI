@@ -67,7 +67,7 @@ class Chunk(models.Model):
     )
     text = models.TextField()
     position = models.PositiveIntegerField()
-    embedding = VectorField(dimensions=1024, null=True, blank=True)
+    embedding = VectorField(dimensions=384, null=True, blank=True)
     token_count = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
